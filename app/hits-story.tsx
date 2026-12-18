@@ -8,6 +8,7 @@ import {
   useRef,
 } from "react";
 import { type Track, tracksFor, sampleRun, sampleOpening } from "./album";
+import AgentCrew from "./agent-crew";
 import type { BrandTheme } from "./brand-theme";
 import { Label, Stencil, artFor } from "./record-art";
 import { type Run, useResearchRun } from "./research";
@@ -302,6 +303,8 @@ function RecordPlayer({
           </svg>
         </button>
       </footer>
+
+      <AgentCrew run={run} />
 
       {list && (
         <Tracklist
