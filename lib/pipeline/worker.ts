@@ -35,6 +35,7 @@ export function advance(
   task: Work,
   last: boolean,
   result?: Awaited<ReturnType<typeof research>>,
+  onlyHistory = false,
 ): Work[] {
   job.remainingCredits--;
   if (result) job.reports[task.id] = result.report;
@@ -57,7 +58,7 @@ export function advance(
       parentTaskId: null,
     }));
   }
-  if (!last) return [];
+  if (!last && !onlyHistory) return [];
   if (job.stage === "dispatch") {
     const next: Work[] = [];
     const seen = new Set<string>();
@@ -89,6 +90,7 @@ export function advance(
       return next;
     }
   }
+  if (!last) return [];
   job.stage = "verify";
   return [
     {
@@ -137,15 +139,17 @@ export async function execute(work: Lease) {
       const result = await traceTask(job, { ...task, agent: task.agent }, () =>
         research(job, task, signal),
       );
-      await finish(work, (state, last) => advance(state, task, last, result));
+      await finish(work, (state, last, onlyHistory) =>
+        advance(state, task, last, result, onlyHistory),
+      );
     }
   } catch {
     await finish(
       work,
-      (state, last) =>
+      (state, last, onlyHistory) =>
         task.agent === "editor"
           ? stop(state, "Verification failed", true)
-          : advance(state, task, last),
+          : advance(state, task, last, undefined, onlyHistory),
       true,
     );
   } finally {

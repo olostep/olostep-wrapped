@@ -177,3 +177,24 @@ test("reject hallucinated references, unsupported headline figures and repeated 
     ]),
   ).toEqual([{ ...card, jobId: job.id }]);
 });
+
+test("follow-ups can overlap history but verification waits for both", () => {
+  const state = structuredClone(job);
+  const result = ground(
+    state,
+    task,
+    pages,
+    {
+      company: job.company,
+      exclusion: "",
+      leads: [{ agent: "events", query: "demo day" }],
+      findings: [finding, { ...finding, signal: "growth" }],
+    },
+    1,
+  );
+  const siblings = advance(state, task, true, result);
+  const [follow] = advance(state, siblings[3]!, false, result, true);
+  expect(follow?.agent).toBe("events");
+  expect(advance(state, follow!, false, result, true)).toEqual([]);
+  expect(advance(state, siblings[4]!, true, result)[0]?.agent).toBe("editor");
+});

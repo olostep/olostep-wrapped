@@ -210,3 +210,38 @@ export function capture(url: string, signal: AbortSignal, screenshot = false) {
     ),
   );
 }
+
+const googleResponse = z.object({
+  result: z.object({ json_content: z.string() }),
+});
+const organicResults = z.object({
+  organic: z.array(
+    z.object({ title: z.string(), snippet: z.string().nullish() }),
+  ),
+});
+
+// Search snippets help identify the business but cannot be cited as evidence.
+export function googleHints(domain: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ q: domain, gl: "us", hl: "en" });
+  return traceTool("olostep.google", { domain }, () =>
+    post(
+      "scrapes",
+      {
+        url_to_scrape: `https://www.google.com/search?${query}`,
+        formats: ["json"],
+        parser: { id: "@olostep/google-search" },
+        wait_before_scraping: 0,
+      },
+      signal,
+      (raw) => {
+        const data = googleResponse.parse(raw);
+        return organicResults
+          .parse(JSON.parse(data.result.json_content))
+          .organic.slice(0, 5)
+          .map(({ title, snippet }) =>
+            [title, snippet].join(" ").slice(0, 250),
+          );
+      },
+    ),
+  );
+}

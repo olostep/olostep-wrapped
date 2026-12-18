@@ -78,7 +78,7 @@ Use [companies.csv](datasets/companies.csv) for the real cohort and [eligibility
 
 ## How agents follow leads
 
-Discovery also searches X and LinkedIn for evidence of milestones. Each researcher receives claims, dates and links from completed reports in the same job. Parallel tasks do not wait for peers. Up to two follow-ups see all first-round reports and prioritize specialist leads over discovery leads. Each task must ground its own claims in retrieved sources.
+Discovery also searches X and LinkedIn for evidence of milestones. Each researcher receives claims, dates and links from completed reports in the same job. Parallel tasks do not wait for peers. Up to two follow-ups prioritize specialist leads and can start once only History remains. The editor waits for History and follow-ups. Each task must ground its own claims in retrieved sources.
 
 Suppose a founder posts “Great week in Berlin!” The orchestrator sends two agents to [search through Olostep](https://docs.olostep.com/features/search.md).
 

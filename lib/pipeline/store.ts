@@ -149,7 +149,7 @@ export async function claim(limit: number, jobId?: string) {
 // Serialize sibling completions, fence stale workers and enqueue the next round atomically.
 export async function finish(
   work: Lease,
-  advance: (state: State, last: boolean) => Work[],
+  advance: (state: State, last: boolean, onlyHistory: boolean) => Work[],
   failed = false,
 ) {
   const sql = db();
@@ -163,10 +163,14 @@ export async function finish(
       where job_id=${work.job.id} and id=${work.task.id} and lease=${work.lease} returning id`;
     if (!updated.length) return;
     const pending =
-      await tx`select 1 from wrapped_tasks where job_id=${work.job.id} and status in ('queued','running') limit 1`;
+      await tx`select id from wrapped_tasks where job_id=${work.job.id} and status in ('queued','running')`;
     const state = row.state;
     if (failed) (state.failedTasks ??= []).push(work.task.id);
-    const next = advance(state, !pending.length);
+    const next = advance(
+      state,
+      !pending.length,
+      pending.length === 1 && pending[0]?.id === "history",
+    );
     await enqueue(tx, state.id, next);
     await tx`update wrapped_jobs set state=${tx.json(state)},finished=${state.result !== null} where id=${state.id}`;
   });

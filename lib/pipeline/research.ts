@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { EvidenceSchema, type Agent } from "../contracts";
-import { capture, search, type Source } from "../olostep";
+import { capture, googleHints, search, type Source } from "../olostep";
 import { generate } from "./model";
 import type { State, Work, Report } from "./store";
 
@@ -188,7 +188,19 @@ export function sharedFindings(job: State) {
 export async function research(job: State, task: Work, signal: AbortSignal) {
   const agent = task.agent;
   if (agent === "editor") throw new Error("Expected researcher");
-  const pages = await retrieve(job, agent, task, signal);
+  const lookup = new AbortController();
+  let hints: string[] = [];
+  const retrieval = retrieve(job, agent, task, signal);
+  if (agent === "discovery") {
+    void googleHints(job.domain, AbortSignal.any([signal, lookup.signal]))
+      .then((results) => {
+        hints = results;
+      })
+      .catch(() => {
+        /* Optional context only. */
+      });
+  }
+  const pages = await retrieval.finally(() => lookup.abort());
   const seen = new Set<string>();
   const sources = pages
     .filter((p) => !seen.has(p.url) && seen.add(p.url))
@@ -213,7 +225,7 @@ export async function research(job: State, task: Work, signal: AbortSignal) {
     );
   const role =
     agent === "discovery"
-      ? "Identify the business on the domain. Exclusion is empty unless confirmed personal portfolio, directory, government, dormant, shell or holding company. Quiet is not dormant. Screen all signals across industries."
+      ? "Identify the business on the domain. Use Google hints only for identity, never as evidence. Exclusion is empty unless confirmed personal portfolio, directory, government, dormant, shell or holding company. Quiet is not dormant. Screen all signals across industries."
       : roles[agent][0];
   const { value, tokens } = await generate(
     schema,
@@ -225,6 +237,7 @@ export async function research(job: State, task: Work, signal: AbortSignal) {
       company: job.company,
       year: job.year,
       question: task.question,
+      googleHints: hints,
       sharedFindings: sharedFindings(job),
       sources: sources.map(({ url, text }, index) => ({ index, url, text })),
     },
