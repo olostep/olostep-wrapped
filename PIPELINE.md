@@ -99,54 +99,26 @@ All agents use [Olostep](https://docs.olostep.com/get-started/choose-a-tool.md) 
 
 Gap analysis sends unanswered questions back to the orchestrator while time and credits remain. The fact checker merges duplicates and drops unsupported claims. The writer turns verified highlights into a light roast with source links.
 
-## Findings store (planned)
+## Shared board
 
-Agreed, not built yet. The way agents run in parallel is still in development; this section fixes only where their results go. Today each task's evidence sits inside `wrapped_jobs.state` (`reports[taskId].evidence`) with a single `eventDate`. That moves to two tables that every agent can write to:
+Every agent working on a company shares one board: the Postgres tables `wrapped_findings` (one row per finding, from any agent) and `wrapped_agent_runs` (one row per agent run). Schema and API: [`lib/pipeline/board.ts`](lib/pipeline/board.ts). Agents on one company run at the same time, and so do many companies; the board is keyed by domain and year, so all agents on a company see the same board whichever job or process started them.
 
-```sql
--- One row per run of one agent for one company.
-create table wrapped_agent_runs (
-  id          uuid primary key default gen_random_uuid(),
-  agent       text not null,                -- 'product', 'events', 'ads', ...
-  domain      text not null,                -- company, normalized like normalizeDomain()
-  job_id      uuid references wrapped_jobs(id) on delete set null,
-  task_id     text,
-  status      text not null default 'running'
-              check (status in ('queued','running','done','failed')),
-  started_at  timestamptz not null default now(),
-  finished_at timestamptz,
-  input       jsonb not null default '{}',  -- question, queries
-  stats       jsonb not null default '{}',  -- searches, pages, credits, tokens
-  error       text,
-  trace_id    text                          -- Langfuse trace
-);
-
--- One row per finding, from any agent.
-create table wrapped_findings (
-  id            uuid primary key default gen_random_uuid(),
-  domain        text not null,
-  topic         text not null check (topic in ('people','product-launch',
-                'product-change','partnership','event','progress')),
-  agent         text not null,              -- copied from the run, for easy queries
-  run_id        uuid not null references wrapped_agent_runs(id) on delete cascade,
-  created_at    timestamptz not null default now(),  -- when we found it
-  happened_from date not null,              -- when it happened in the real world,
-  happened_to   date not null,              -- inclusive; see the date rules below
-  headline      text not null,              -- format still open
-  description   text,                       -- format still open
-  sources       jsonb not null,             -- [{url, quote, screenshotRef, retrievedAt}]
-  confidence    real check (confidence between 0 and 1),
-  status        text not null default 'unverified'
-                check (status in ('unverified','verified','rejected')),
-  fingerprint   text not null,              -- stable per finding, e.g. topic + main source URL
-  check (happened_to >= happened_from),
-  unique (run_id, fingerprint)
-);
-create index on wrapped_findings (domain, topic);
-create index on wrapped_findings (domain, happened_from, happened_to);
+```ts
+const run = await openRun({ agent, domain, year, jobId, taskId }); // a retried task gets the same run back
+await run.add(findings); // publish now, while the run continues
+await run.board(); // everything other agents found on this company so far
+await run.news(); // only what this run has not seen yet; call it when useful, or never
+const stop = run.onNews((f) => {}); // or have new findings pushed as they land
+await run.finish("done", { stats });
 ```
 
-Topics are the ones in [TOPICS-OF-INTEREST.md](TOPICS-OF-INTEREST.md): people, product launches, feature launches and product changes, partnerships, events, and other progress (funding, press, awards).
+How an agent uses the board is up to the agent: keep working, check `news()` between steps, or react to `onNews()`. Today's researchers read `board()` before each extraction (so they see findings from tasks still running) and `add()` each batch as soon as it is grounded.
+
+**Notifications.** A trigger on `wrapped_findings`, `wrapped_agent_runs` and `wrapped_jobs` sends `pg_notify('wrapped_board', {kind, id, domain, year, agent, run, status})` on every insert and update. Each server process holds one `LISTEN` connection and fans events out in memory (`subscribe(domain, year, fn)`). A `resync` event follows every (re)connect, because events sent while disconnected are lost: on `resync`, reread.
+
+**The page.** `GET /api/wrap/events?id=<job>` streams those events as Server-Sent Events. They carry ids only; the page then refetches `GET /api/wrap`, which now includes live finding counts per task and `latest`, the newest 30 findings on the board. `useResearchRun` in `app/research.tsx` does this, and polls every 15 seconds as a fallback (2.5 seconds while the stream is down).
+
+**Topics.** Findings use the topics in [TOPICS-OF-INTEREST.md](TOPICS-OF-INTEREST.md): `people`, `product-launch`, `product-change`, `partnership`, `event`, `progress`. The researchers still score signals for the screen and map them to topics.
 
 **Dates.** `created_at` is when we found it. `happened_from` to `happened_to` is when it happened, and it is a range because sources rarely pin a day. Store the tightest range the source supports and never collapse it to one day; a card or timeline may show one date, the table keeps the range. The publication or crawl date is not the event date: a January post about a December launch is December.
 
@@ -159,9 +131,11 @@ Topics are the ones in [TOPICS-OF-INTEREST.md](TOPICS-OF-INTEREST.md): people, p
 
 A finding counts for recap year Y when its range overlaps Y.
 
-**Writing.** Insert each finding as soon as it is grounded, not at the end of the run, so a crash keeps what was found. Use `on conflict (run_id, fingerprint) do nothing` so a resumed run never inserts twice. Agents only insert; the fact checker sets `status` and marks duplicates `rejected`.
+Today's extraction still returns one day, so the researchers store `from = to`; asking the model for a range is the next step.
 
-**Still open:** whether `wrapped_agent_runs` replaces `wrapped_tasks` once the parallel method lands; the format of headline and description; whether `topic` stays a fixed list.
+**Writing.** Insert each finding as soon as it is grounded. `on conflict (run_id, fingerprint) do nothing` keeps a resumed run from inserting twice. Agents only insert. Setting `status` (verified, or rejected for duplicates) belongs to the fact checker, which does not write to the board yet.
+
+**Still open:** whether `wrapped_agent_runs` replaces `wrapped_tasks`; the editor still reads findings from job state (`reports`), not from the board; the format of headline and description.
 
 ## Tracing
 

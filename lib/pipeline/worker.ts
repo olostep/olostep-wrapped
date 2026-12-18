@@ -4,6 +4,7 @@ import { env } from "../env";
 import { roles, research, distinctPages } from "./research";
 import { edit } from "./editor";
 import { scout } from "./scout";
+import { openRun } from "./board";
 import {
   claim,
   finish,
@@ -159,9 +160,37 @@ export async function execute(work: Lease) {
         }),
       );
     } else {
-      const result = await traceTask(job, { ...task, agent: task.agent }, () =>
-        research(job, task, signal),
-      );
+      // Without the board (database hiccup) the agent still works from job state.
+      const run = await openRun({
+        agent: task.agent,
+        domain: job.domain,
+        year: job.year,
+        jobId: job.id,
+        taskId: task.id,
+        input: { question: task.question, parentTaskId: task.parentTaskId },
+      }).catch(() => undefined);
+      let result: Awaited<ReturnType<typeof research>>;
+      try {
+        result = await traceTask(job, { ...task, agent: task.agent }, () =>
+          research(job, task, signal, run),
+        );
+      } catch (error) {
+        await run
+          ?.finish("failed", {
+            error: error instanceof Error ? error.message.slice(0, 300) : "",
+          })
+          .catch(() => {});
+        throw error;
+      }
+      await run
+        ?.finish("done", {
+          stats: {
+            pages: result.report.sources.length,
+            findings: result.report.evidence.length,
+            tokens: result.report.tokens,
+          },
+        })
+        .catch(() => {});
       // The job's stage when this task was leased: saving the result and
       // queueing the next round belongs to that stage.
       const stage =

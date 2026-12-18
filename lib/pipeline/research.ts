@@ -3,6 +3,7 @@ import { EvidenceSchema, type Agent } from "../contracts";
 import { capture, googleHints, search, type Source } from "../olostep";
 import { generate } from "./model";
 import type { State, Work, Report } from "./store";
+import type { NewFinding, Run, Topic } from "./board";
 
 export const roles = {
   product: [
@@ -62,6 +63,16 @@ const schema = z.object({
   leads: z.array(z.object({ agent: specialists, query: z.string() })),
 });
 type Extraction = Omit<z.infer<typeof schema>, "founders">;
+// The board files findings by topic of interest (TOPICS-OF-INTEREST.md); the screen scores signals.
+const topicOf: Record<keyof typeof weights, Topic> = {
+  product: "product-launch",
+  website: "product-change",
+  events: "event",
+  partners: "partnership",
+  hiring: "people",
+  growth: "progress",
+  media: "progress",
+};
 
 export function ground(
   job: State,
@@ -72,6 +83,7 @@ export function ground(
   offset = 0,
 ) {
   const signals = new Set<keyof typeof weights>();
+  const findings: NewFinding[] = [];
   const evidence = value.findings.slice(0, 8).flatMap((f, i) => {
     const page = pages[f.source];
     const quote = f.quote.replace(/\s+/g, " ").trim();
@@ -98,6 +110,23 @@ export function ground(
     });
     if (!item.success) return [];
     signals.add(f.signal);
+    findings.push({
+      topic: topicOf[f.signal],
+      headline: f.claim,
+      // shortcut: extraction still returns one day; ask the model for a range when the source gives no day.
+      happenedFrom: f.eventDate,
+      happenedTo: f.eventDate,
+      sources: [
+        {
+          url: page.url,
+          quote,
+          screenshotRef: page.screenshotRef,
+          retrievedAt: page.retrievedAt,
+        },
+      ],
+      confidence: f.confidence,
+      fingerprint: f.signal + " " + page.url + " " + quote.slice(0, 120),
+    });
     return [item.data];
   });
   const report: Report = {
@@ -123,6 +152,7 @@ export function ground(
   };
   return {
     report,
+    findings,
     founders: [] as string[],
     screening,
     exclusion,
@@ -356,7 +386,13 @@ export function sharedFindings(job: State) {
   );
 }
 
-export async function research(job: State, task: Work, signal: AbortSignal) {
+/** `run` is this task's place on the shared board; without it the agent works from job state only. */
+export async function research(
+  job: State,
+  task: Work,
+  signal: AbortSignal,
+  run?: Run,
+) {
   const agent = task.agent;
   if (agent === "editor" || agent === "scout")
     throw new Error("Expected researcher");
@@ -392,6 +428,20 @@ export async function research(job: State, task: Work, signal: AbortSignal) {
     agent === "discovery"
       ? "Identify the business on the domain. Use Google hints only for identity, never as evidence. Exclusion is empty unless confirmed personal portfolio, directory, government, dormant, shell or holding company. Quiet is not dormant. Screen all signals across industries."
       : roles[agent][0];
+  // What every other agent on this company has found so far, including tasks still running.
+  const shared = run
+    ? await run
+        .board()
+        .then((all) =>
+          all.map((f) => ({
+            taskId: f.agent,
+            claim: f.headline,
+            eventDate: f.happenedFrom,
+            sourceUrl: f.sources[0]?.url ?? "",
+          })),
+        )
+        .catch(() => sharedFindings(job))
+    : sharedFindings(job);
   const size = agent === "discovery" ? 46 : 10;
   const batches = Array.from(
     { length: Math.ceil(sources.length / size) },
@@ -410,13 +460,17 @@ export async function research(job: State, task: Work, signal: AbortSignal) {
           year: job.year,
           question: task.question,
           googleHints: hints,
-          sharedFindings: sharedFindings(job),
+          sharedFindings: shared,
           sources: batch.map(({ url, text }, index) => ({ index, url, text })),
         },
         signal,
         agent,
       );
       const result = ground(job, task, batch, value, tokens, i * 8);
+      // Publish at once, so peers and the page see it while this task continues.
+      await run
+        ?.add(result.findings)
+        .catch(() => console.error("Board write failed"));
       result.founders = value.founders
         .filter(
           (n) =>

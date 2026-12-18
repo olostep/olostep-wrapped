@@ -72,6 +72,32 @@ test("ground claims on retrieved pages and count each signal once", () => {
   expect(report.evidence).toHaveLength(2);
   expect(report.evidence[0]?.verificationStatus).toBe("unverified");
 });
+test("file each grounded finding on the board by topic, dated as a range", () => {
+  const { findings, report } = ground(
+    job,
+    task,
+    pages,
+    {
+      company: job.company,
+      exclusion: "",
+      leads: [],
+      findings: [
+        finding,
+        { ...finding, signal: "hiring" },
+        { ...finding, quote: "invented quote" },
+      ],
+    },
+    0,
+  );
+  expect(findings).toHaveLength(report.evidence.length);
+  expect(findings.map((f) => f.topic)).toEqual(["product-launch", "people"]);
+  expect(findings[0]).toMatchObject({
+    happenedFrom: "2026-05-01",
+    happenedTo: "2026-05-01",
+    sources: [{ url: "https://example.com", quote }],
+  });
+  expect(new Set(findings.map((f) => f.fingerprint)).size).toBe(2);
+});
 
 import { advance } from "./worker";
 import { selectCards } from "./editor";

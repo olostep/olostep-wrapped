@@ -5,6 +5,7 @@ import type { Agent, Card, Evidence, Job } from "../contracts";
 import { isDomain, normalizeDomain } from "../domain";
 import { env } from "../env";
 import type { Scout } from "./scout";
+import { setupBoard } from "./board";
 
 export const input = z.object({
   domain: z
@@ -68,7 +69,7 @@ function connect() {
   });
 }
 const globals = globalThis as { wrappedSql?: ReturnType<typeof connect> };
-function db() {
+export function db() {
   return (globals.wrappedSql ??= connect());
 }
 
@@ -86,6 +87,7 @@ export async function setup() {
       available timestamptz not null default now(), lease uuid, attempts integer not null default 0,
       status text not null default 'queued', primary key(job_id,id))`;
     await tx`create index if not exists wrapped_ready on wrapped_tasks(available) where status in ('queued','running')`;
+    await setupBoard(tx);
   });
 }
 

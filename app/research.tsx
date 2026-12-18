@@ -23,6 +23,15 @@ export type Run = {
     findings: number;
     sources: number;
   }[];
+  /** Newest findings from the shared board, live while agents run. */
+  latest?: {
+    agent: string;
+    topic: string;
+    headline: string;
+    from: string;
+    to: string;
+    url: string | null;
+  }[];
   cards: { headline: string; copy: string; sources: string[] }[];
 };
 const labels: Record<string, string> = {
@@ -66,6 +75,22 @@ export function useResearchRun(
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     let failures = 0;
+    // The database pushes every change (GET /api/wrap/events); polling stays as a slow fallback.
+    let events: EventSource | undefined;
+    let soon = false;
+    function listen() {
+      if (events || !id) return;
+      events = new EventSource("/api/wrap/events?id=" + encodeURIComponent(id));
+      events.onmessage = () => {
+        if (soon) return;
+        soon = true;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          soon = false;
+          void update();
+        }, 400);
+      };
+    }
     let id = resume || new URLSearchParams(location.search).get("job");
     async function update() {
       try {
@@ -104,7 +129,15 @@ export function useResearchRun(
         if (controller.signal.aborted) return;
         setRun(data);
         failures = 0;
-        if (!data.result) timer = setTimeout(() => void update(), 2500);
+        if (data.result) events?.close();
+        else {
+          listen();
+          clearTimeout(timer);
+          timer = setTimeout(
+            () => void update(),
+            events?.readyState === EventSource.OPEN ? 15000 : 2500,
+          );
+        }
       } catch {
         if (controller.signal.aborted) return;
         if (id && ++failures < 4) timer = setTimeout(() => void update(), 3000);
@@ -115,6 +148,7 @@ export function useResearchRun(
     return () => {
       controller.abort();
       clearTimeout(timer);
+      events?.close();
     };
   }, [domain, resume, retry, extra]);
   return {
