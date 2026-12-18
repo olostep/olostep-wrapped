@@ -262,7 +262,7 @@ export default function PressIntro({
           <div className="gh-marquee flex w-max">
             {[0, 1, 2].map((copy) => (
               <span key={copy} className="flex shrink-0 items-center">
-                {["Greatest hits", name, "2026", "Side A"].map((word, i) => (
+                {["Greatest hits", name, "2026"].map((word, i) => (
                   <span
                     key={i}
                     className="flex items-center gap-[0.35em] pr-[0.35em]"
@@ -363,9 +363,6 @@ function Hud({
               : undefined
           }
         />
-        <span className="border-l border-current/30 pl-3 opacity-75">
-          Records
-        </span>
       </div>
       <div className="absolute top-4 right-4 flex items-center gap-2 sm:top-6 sm:right-7">
         <button
@@ -374,10 +371,26 @@ function Hud({
             event.stopPropagation();
             onSound(!sound);
           }}
-          className="cursor-pointer rounded-full border border-current/30 px-3 py-1.5 hover:bg-current/10"
+          className="grid size-8 cursor-pointer place-items-center rounded-full border border-current/30 hover:bg-current/10"
           aria-pressed={sound}
+          aria-label="Sound"
         >
-          {sound ? "♪ Sound on" : "Sound off"}
+          <svg
+            viewBox="0 0 24 24"
+            className="size-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            aria-hidden
+          >
+            <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
+            {sound ? (
+              <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
+            ) : (
+              <path d="m16 9 6 6m0-6-6 6" />
+            )}
+          </svg>
         </button>
         <button
           type="button"
@@ -385,55 +398,20 @@ function Hud({
             event.stopPropagation();
             onSkip();
           }}
-          className="cursor-pointer rounded-full border border-current/30 px-3 py-1.5 hover:bg-current/10"
+          className="h-8 cursor-pointer rounded-full border border-current/30 px-3 hover:bg-current/10"
         >
-          Skip ›
+          Skip
         </button>
       </div>
-      <div className="absolute bottom-5 left-5 max-w-[70vw] sm:bottom-7 sm:left-8">
-        <p className="opacity-60">
-          {waiting ? (
-            <>
-              Cutting the lacquer
-              <span className="gh-dots" />
-            </>
-          ) : (
-            "Now pressing"
-          )}
+      {waiting && (
+        <p className="absolute bottom-6 left-1/2 -translate-x-1/2 sm:bottom-8">
+          <span className="sr-only">Loading the brand</span>
+          <span
+            aria-hidden
+            className="gh-blink inline-block size-2 rounded-full bg-current"
+          />
         </p>
-        <p className="mt-1 truncate text-[1.15em]">
-          {domain}
-          {theme && (
-            <span className="opacity-60">
-              {" "}
-              · {theme.vinylName} vinyl · {theme.key} · {theme.bpm} bpm
-            </span>
-          )}
-        </p>
-      </div>
-      <Timecode />
+      )}
     </div>
-  );
-}
-
-function Timecode() {
-  const [ms, setMs] = useState(0);
-  useEffect(() => {
-    const start = performance.now();
-    let frame = 0;
-    const tick = () => {
-      setMs(performance.now() - start);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, []);
-  const s = Math.floor(ms / 1000);
-  const cs = Math.floor((ms % 1000) / 10);
-  return (
-    <p className="absolute right-5 bottom-5 tabular-nums sm:right-8 sm:bottom-7">
-      <span className="mr-2 inline-block size-2 rounded-full bg-current align-middle gh-blink" />
-      Side A · 00:{String(s).padStart(2, "0")}:{String(cs).padStart(2, "0")}
-    </p>
   );
 }

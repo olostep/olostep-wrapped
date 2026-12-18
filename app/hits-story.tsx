@@ -13,7 +13,7 @@ import {
 } from "react";
 
 import type { BrandTheme } from "./brand-theme";
-import { Label, Stencil, artFor, hash } from "./record-art";
+import { Label, Stencil, artFor } from "./record-art";
 import { type Run, useResearchRun } from "./research";
 
 const TRACK_MS = 8000;
@@ -200,7 +200,6 @@ export default function HitsStory({
           track={prev.track}
           layout={prev.layout}
           at={prev.at}
-          total={tracks.length}
           domain={domain}
           theme={theme}
           run={run}
@@ -216,7 +215,6 @@ export default function HitsStory({
         track={track}
         layout={layout}
         at={at}
-        total={tracks.length}
         domain={domain}
         theme={theme}
         run={run}
@@ -273,9 +271,8 @@ export default function HitsStory({
             className="flex cursor-pointer items-center gap-3 rounded-full py-1 pr-2 hover:opacity-70"
           >
             <span aria-hidden>✕</span>
-            <span className="max-sm:hidden">Olostep Records</span>
             {theme?.logo ? (
-              <span className="flex items-center gap-3 border-l border-current/30 pl-3">
+              <span className="flex items-center">
                 <Stencil
                   src={theme.logo}
                   color="currentColor"
@@ -285,15 +282,9 @@ export default function HitsStory({
                 />
               </span>
             ) : (
-              <span className="border-l border-current/30 pl-3">
-                {theme?.brand.name ?? domain}
-              </span>
+              <span>{theme?.brand.name ?? domain}</span>
             )}
           </button>
-          <span className="tabular-nums opacity-70">
-            {String(at + 1).padStart(2, "0")} /{" "}
-            {String(tracks.length).padStart(2, "0")}
-          </span>
         </div>
       </header>
 
@@ -315,26 +306,24 @@ export default function HitsStory({
             <path d="M16 5h2v14h-2zM4 5v14l11-7z" />
           </Transport>
         </div>
-        <p className="min-w-0 truncate opacity-70 max-sm:hidden">
-          {run && !run.result ? (
-            <>
-              <span className="mr-2 inline-block size-2 rounded-full bg-current align-middle gh-blink" />
-              {STAGES[run.stage] ?? "Recording"} · {run.pages} pages ·{" "}
-              {run.tasks.reduce((s, t) => s + t.findings, 0)} findings
-            </>
-          ) : theme ? (
-            `${theme.vinylName} vinyl · ${theme.key} · ${theme.bpm} bpm`
-          ) : (
-            domain
-          )}
-        </p>
         <button
           type="button"
           onClick={() => setList((l) => !l)}
-          className="cursor-pointer rounded-full border border-current/30 px-3.5 py-2 hover:bg-current/10"
+          className="grid size-10 cursor-pointer place-items-center rounded-full border border-current/30 hover:bg-current/10"
           aria-expanded={list}
+          aria-label="Tracklist"
         >
-          ≡ Tracklist
+          <svg
+            viewBox="0 0 24 24"
+            className="size-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden
+          >
+            <path d="M4 7h16M4 12h16M4 17h10" />
+          </svg>
         </button>
       </footer>
 
@@ -481,7 +470,6 @@ function Scene({
   track,
   layout,
   at,
-  total,
   domain,
   theme,
   run,
@@ -494,7 +482,6 @@ function Scene({
   track: Track;
   layout: Layout;
   at: number;
-  total: number;
   domain: string;
   theme: BrandTheme | null;
   run: Run | null;
@@ -505,7 +492,6 @@ function Scene({
   static?: boolean;
 }) {
   const number = String(at + 1).padStart(2, "0");
-  const side = total > 5 && at >= Math.ceil(total / 2) ? "B" : "A";
   return (
     <section
       className={`ghs-scene ghs-${layout} ${still ? "" : "ghs-enter"}`}
@@ -519,20 +505,9 @@ function Scene({
           {track.kind === "studio" && (
             <span className="mr-2 inline-block size-2 rounded-full bg-tomato align-middle gh-blink" />
           )}
-          Side {side} · Track {number} ·{" "}
-          {track.kind === "card"
-            ? trackTime(track.title)
-            : track.kind === "studio"
-              ? "live"
-              : track.kind === "intro"
-                ? "Intro"
-                : track.kind === "outro"
-                  ? "Outro"
-                  : "Interlude"}
+          {track.kind === "studio" ? "Live" : `Track ${number}`}
         </p>
-        {track.kind === "intro" && (
-          <Intro track={track} theme={theme} domain={domain} />
-        )}
+        {track.kind === "intro" && <Intro track={track} theme={theme} />}
         {track.kind === "band" && (
           <>
             <h2
@@ -563,7 +538,7 @@ function Scene({
                 className="gh-fade relative z-20 mt-6 flex flex-wrap gap-2"
                 style={{ animationDelay: "600ms" }}
               >
-                {track.sources.slice(0, 4).map((url, k) => (
+                {track.sources.slice(0, 2).map((url, k) => (
                   <a
                     key={k}
                     href={url}
@@ -579,7 +554,7 @@ function Scene({
           </>
         )}
         {track.kind === "studio" && (
-          <Studio run={run} domain={domain} error={error} retry={retry} />
+          <Studio run={run} error={error} retry={retry} />
         )}
         {track.kind === "outro" && (
           <Outro
@@ -598,11 +573,9 @@ function Scene({
 function Intro({
   track,
   theme,
-  domain,
 }: {
   track: Extract<Track, { kind: "intro" }>;
   theme: BrandTheme | null;
-  domain: string;
 }) {
   return (
     <>
@@ -629,15 +602,11 @@ function Intro({
       >
         <Words text="Greatest hits of 2026" delayMs={300} />
       </p>
-      <p className="ghs-copy gh-fade" style={{ animationDelay: "700ms" }}>
-        {track.body}
-      </p>
       <p
-        className="gh-fade mt-6 font-tape text-xs tracking-[0.18em] uppercase opacity-60"
-        style={{ animationDelay: "900ms" }}
+        className="ghs-copy gh-fade line-clamp-2"
+        style={{ animationDelay: "700ms" }}
       >
-        {domain}
-        {theme && ` · Pressed on ${theme.vinylName} vinyl`}
+        {track.body}
       </p>
     </>
   );
@@ -665,14 +634,6 @@ function Charts({ track }: { track: Extract<Track, { kind: "charts" }> }) {
             <span className="min-w-0">
               <span className="block truncate font-poster text-2xl leading-tight tracking-wide uppercase sm:text-3xl">
                 {row.name}
-                {row.you && (
-                  <span className="ml-3 align-middle font-tape text-[11px] tracking-[0.18em]">
-                    ▲ new entry
-                  </span>
-                )}
-              </span>
-              <span className="block truncate text-sm opacity-65">
-                {row.note}
               </span>
             </span>
           </li>
@@ -684,20 +645,14 @@ function Charts({ track }: { track: Extract<Track, { kind: "charts" }> }) {
 
 function Studio({
   run,
-  domain,
   error,
   retry,
 }: {
   run: Run | null;
-  domain: string;
   error: string;
   retry: () => void;
 }) {
   const tasks = run?.tasks ?? [];
-  const findings = tasks.reduce((s, t) => s + t.findings, 0);
-  const finished = tasks.filter(
-    (t) => t.status === "done" || t.status === "failed",
-  ).length;
   const recording = tasks.filter((t) => t.status === "running" && t.question);
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -733,20 +688,9 @@ function Studio({
               </span>
               <br />“{now.question}”
             </span>
-          ) : (
-            `The band is laying down ${domain}'s year. New tracks drop into the story the moment they're mastered.`
-          )}
+          ) : null}
         </p>
       )}
-      <dl
-        className="gh-fade mt-7 flex gap-7 font-tape text-xs tracking-[0.14em] uppercase opacity-80"
-        style={{ animationDelay: "450ms" }}
-      >
-        <Meta label="Sessions" value={`${finished}/${tasks.length || "–"}`} />
-        <Meta label="Findings" value={String(findings)} />
-        <Meta label="Pages" value={String(run?.pages ?? 0)} />
-        <Meta label="Sites" value={String(run?.sites ?? 0)} />
-      </dl>
       <Desk tasks={tasks} loading={!run && !error} />
     </>
   );
@@ -811,15 +755,6 @@ function Outro({
   );
 }
 
-function Meta({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="opacity-70">{label}</dt>
-      <dd className="mt-1 font-poster text-3xl tracking-normal">{value}</dd>
-    </div>
-  );
-}
-
 // One channel strip per research task, like a mixing desk.
 function Desk({ tasks, loading }: { tasks: Run["tasks"]; loading: boolean }) {
   const strips = loading
@@ -871,11 +806,6 @@ function Desk({ tasks, loading }: { tasks: Run["tasks"]; loading: boolean }) {
       </div>
     </div>
   );
-}
-
-function trackTime(text: string) {
-  const h = hash(text);
-  return `${2 + (h % 3)}:${String((h >>> 4) % 60).padStart(2, "0")}`;
 }
 
 function hostname(url: string) {

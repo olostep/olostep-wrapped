@@ -126,16 +126,8 @@ export function Cover({
           Greatest Hits
         </span>
         <span className="rounded-sm px-1" style={{ background: bg }}>
-          Vol. 2026
+          2026
         </span>
-      </div>
-      <div
-        className="absolute right-[6%] bottom-[29%] border-[0.5cqw] px-[1.2cqw] py-[0.6cqw] font-tape text-[2.4cqw] leading-tight tracking-[0.08em] uppercase"
-        style={{ background: ink, color: bg, borderColor: ink }}
-      >
-        Founder advisory
-        <br />
-        Explicit growth
       </div>
       {/* Title band */}
       <div
@@ -148,13 +140,6 @@ export function Cover({
         >
           {title}
         </p>
-        {theme && (
-          <p className="shrink-0 text-right font-tape text-[2.6cqw] leading-snug tracking-[0.12em] uppercase opacity-70">
-            {domain}
-            <br />
-            {theme.key} · {theme.bpm} bpm
-          </p>
-        )}
       </div>
     </div>
   );

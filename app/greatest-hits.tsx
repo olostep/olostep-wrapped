@@ -141,26 +141,12 @@ export default function GreatestHits({
     window.scrollTo({ top: 0 });
   }
 
+  // Only speak up when something's wrong: the re-skinned page says the rest.
   const hint = error
-    ? { text: error, tone: "text-tomato" }
-    : dnsState === "checking"
-      ? { text: `Looking up ${preview}…`, tone: "text-cream/50" }
-      : dnsState === "ok"
-        ? theme?.brand.domain === preview
-          ? {
-              text: `${theme.brand.name}, on ${theme.vinylName.toLowerCase()} vinyl. Press play.`,
-              tone: "text-acid",
-            }
-          : {
-              text: `${preview} is live. Pulling its colours…`,
-              tone: "text-acid",
-            }
-        : dnsState === "fail"
-          ? { text: `Can't find ${preview}. Typo?`, tone: "text-tomato" }
-          : {
-              text: "Free. No sign-up. Just the public record.",
-              tone: "text-cream/50",
-            };
+    ? error
+    : dnsState === "fail"
+      ? `Can't find ${preview}. Typo?`
+      : "";
   const shownTheme =
     theme && theme.brand.domain === (playing?.domain ?? preview) ? theme : null;
 
@@ -222,7 +208,7 @@ function Landing({
 }: {
   raw: string;
   error: string;
-  hint: { text: string; tone: string };
+  hint: string;
   dnsState: string;
   domain: string;
   theme: BrandTheme | null;
@@ -269,26 +255,13 @@ function Landing({
               </span>
             )}
           </div>
-          <a
-            href="#liner-notes"
-            className="shrink-0 rounded-full border border-cream/20 px-3.5 py-1.5 font-tape text-xs tracking-[0.12em] text-cream/80 uppercase transition-colors hover:border-acid hover:text-acid"
-          >
-            Liner notes
-          </a>
         </div>
       </header>
 
       <main>
         <section className="relative mx-auto grid max-w-[1240px] items-center gap-14 px-5 pt-8 pb-16 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,600px)] lg:gap-10 lg:pt-10">
           <div className="min-w-0">
-            <p
-              className="gh-fade font-tape text-xs tracking-[0.22em] text-cream/60 uppercase"
-              style={delay(0)}
-            >
-              <span className="mr-2 inline-block size-2 rounded-full bg-tomato align-middle gh-blink" />
-              Olostep Records presents
-            </p>
-            <h1 className="mt-5 font-poster text-[clamp(3.4rem,6.6vw,6.4rem)] leading-[0.86] tracking-[-0.01em] uppercase">
+            <h1 className="font-poster text-[clamp(3.4rem,6.6vw,6.4rem)] leading-[0.86] tracking-[-0.01em] uppercase">
               <Line key={name ?? "you"} delayMs={80}>
                 {name ? (
                   <span
@@ -319,9 +292,7 @@ function Landing({
               className="gh-fade mt-7 max-w-[30rem] text-lg leading-snug text-cream/75"
               style={delay(500)}
             >
-              Drop your domain. We dig through a year of launches, hires and
-              posts, then press it into an album you&apos;ll actually want to
-              post. <span className="text-cream">Lightly roasted.</span>
+              A year of your company, pressed to vinyl.
             </p>
 
             <form
@@ -334,9 +305,6 @@ function Landing({
               </label>
               <div className="flex items-stretch gap-3">
                 <div className="relative flex min-w-0 flex-1 items-center rounded-2xl bg-cream px-5 text-wax shadow-[6px_6px_0_0_var(--color-tomato)] transition-shadow focus-within:shadow-[6px_6px_0_0_var(--color-acid)]">
-                  <span className="absolute top-2 left-5 font-tape text-[10px] tracking-[0.2em] text-wax/50 uppercase">
-                    Artist
-                  </span>
                   <input
                     id="gh-domain"
                     value={raw}
@@ -349,7 +317,7 @@ function Landing({
                     aria-describedby="gh-hint"
                     aria-invalid={!!error}
                     onChange={(event) => onType(event.target.value)}
-                    className="min-w-0 flex-1 bg-transparent pt-6 pb-3 font-poster text-2xl tracking-wide outline-none placeholder:text-wax/25 sm:text-3xl"
+                    className="min-w-0 flex-1 bg-transparent py-4 font-poster text-2xl tracking-wide outline-none placeholder:text-wax/25 sm:text-3xl"
                   />
                   {theme?.icon ? (
                     // eslint-disable-next-line @next/next/no-img-element -- remote brand icon
@@ -393,11 +361,10 @@ function Landing({
               <p
                 id="gh-hint"
                 aria-live="polite"
-                className={`mt-4 font-tape text-xs tracking-wide wrap-anywhere ${hint.tone}`}
+                className="mt-4 min-h-4 font-tape text-xs tracking-wide wrap-anywhere text-tomato"
               >
-                {hint.text}
+                {hint}
               </p>
-              {theme && <Pressing theme={theme} />}
             </form>
           </div>
 
@@ -406,11 +373,9 @@ function Landing({
 
         <Strip domain={theme?.brand.name ?? domain} />
 
-        <section className="mx-auto max-w-[1240px] px-5 py-20 sm:px-8">
+        <section className="mx-auto max-w-[1240px] px-5 pt-20 pb-24 sm:px-8">
           <SampleTracklist domain={theme?.brand.name ?? domain} />
         </section>
-
-        <LinerNotes />
       </main>
 
       <footer className="border-t border-cream/10">
@@ -422,40 +387,10 @@ function Landing({
             height={102}
             className="w-24 opacity-80"
           />
-          <p>Recorded live on the public internet · © 2026 Olostep</p>
+          <p>© 2026 Olostep</p>
         </div>
       </footer>
     </>
-  );
-}
-
-/** What we pulled from their site, as a pressing spec: the vinyl, key, tempo, colours. */
-function Pressing({ theme }: { theme: BrandTheme }) {
-  const swatches = theme.mono
-    ? [theme.sleeve, theme.ink, theme.accent]
-    : [theme.sleeve, theme.accent, theme.acid, theme.tomato];
-  return (
-    <div
-      key={theme.brand.domain}
-      className="gh-fade mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-cream/10 pt-4 font-tape text-[11px] tracking-[0.14em] text-cream/60 uppercase"
-    >
-      <span className="flex -space-x-1.5">
-        {swatches.map((c, i) => (
-          <span
-            key={i}
-            className="size-5 rounded-full border-2 border-wax"
-            style={{
-              background: `radial-gradient(circle, #0d0c0b 0 12%, ${c} 13%)`,
-            }}
-          />
-        ))}
-      </span>
-      <span>{theme.vinylName} vinyl</span>
-      <span className="text-cream/30">/</span>
-      <span>Key of {theme.key}</span>
-      <span className="text-cream/30">/</span>
-      <span>{theme.bpm} bpm</span>
-    </div>
   );
 }
 
@@ -500,7 +435,6 @@ function Turntable({
   // Drag the record to scratch it: it follows the pointer around its center.
   const [scratch, setScratch] = useState(0);
   const [dragging, setDragging] = useState(false);
-  const [scratched, setScratched] = useState(false);
   const last = useRef(0);
   // The whole deck leans toward the pointer.
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
@@ -509,7 +443,6 @@ function Turntable({
     event.currentTarget.setPointerCapture(event.pointerId);
     last.current = angleAt(event.currentTarget, event.clientX, event.clientY);
     setDragging(true);
-    setScratched(true);
   }
   function drag(event: PointerEvent<HTMLDivElement>) {
     if (!dragging) return;
@@ -574,25 +507,6 @@ function Turntable({
             theme={theme}
             className="shadow-[0_40px_80px_-30px_rgba(0,0,0,0.95),inset_0_0_0_1px_rgba(255,255,255,0.08)]"
           />
-          <span
-            className="gh-wobble absolute -top-4 -right-4 z-10 grid size-20 place-items-center rounded-full bg-acid text-center font-poster text-sm leading-[0.95] text-wax uppercase shadow-lg sm:size-24 sm:text-base"
-            style={{ "--r": "12deg" } as CSSProperties}
-          >
-            {playing ? (
-              <span>
-                <span className="mx-auto mb-1 block size-2 rounded-full bg-tomato gh-blink" />
-                Rec
-              </span>
-            ) : (
-              <span>
-                New
-                <br />
-                2026
-                <br />
-                edition
-              </span>
-            )}
-          </span>
         </div>
 
         {/* Tonearm */}
@@ -606,13 +520,6 @@ function Turntable({
           </div>
         </div>
       </div>
-      <p
-        aria-hidden
-        className={`pointer-events-none absolute -bottom-9 left-[66%] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap font-tape text-[11px] tracking-[0.18em] text-cream/45 uppercase transition-opacity duration-500 ${scratched ? "opacity-0" : "opacity-100"}`}
-      >
-        <span className="gh-nudge inline-block">↻</span> Grab the record and
-        scratch it
-      </p>
     </div>
   );
 }
@@ -620,12 +527,7 @@ function Turntable({
 /* ---------- Strip ---------- */
 
 function Strip({ domain }: { domain: string }) {
-  const words = [
-    "Now spinning",
-    domain,
-    "2026 Greatest Hits",
-    "Recorded live on the public internet",
-  ];
+  const words = [domain, "Greatest hits", "2026"];
   const row = (
     <span className="flex shrink-0 items-center">
       {words.map((word, i) => (
@@ -685,18 +587,16 @@ function SampleTracklist({ domain }: { domain: string }) {
             <span className="text-acid">2026</span>
           </>
         }
-        note="Every title on your record is written from what you actually posted, shipped and changed this year."
       />
       <div className="mt-12 grid gap-x-12 gap-y-10 md:grid-cols-2">
         {[0, 1].map((side) => (
           <div key={side}>
             <p className="flex items-center justify-between border-b border-cream/15 pb-3 font-tape text-xs tracking-[0.2em] text-cream/50 uppercase">
               <span>Side {side ? "B" : "A"}</span>
-              <span>{side ? "Jul — Dec" : "Jan — Jun"}</span>
             </p>
             <ol>
               {SAMPLE.slice(side * 4, side * 4 + 4).map(
-                ([title, feat, time], k) => {
+                ([title, , time], k) => {
                   const i = side * 4 + k;
                   const on = i === active;
                   return (
@@ -720,13 +620,6 @@ function SampleTracklist({ domain }: { domain: string }) {
                         <span className="block truncate font-poster text-xl tracking-wide uppercase sm:text-2xl">
                           {title}
                         </span>
-                        {feat && (
-                          <span
-                            className={`block font-tape text-xs ${on ? "text-wax/60" : "text-cream/45"}`}
-                          >
-                            ({feat})
-                          </span>
-                        )}
                       </span>
                       <span className="relative font-tape text-sm opacity-70">
                         {time}
@@ -770,103 +663,18 @@ function Eq({ className = "" }: { className?: string }) {
 function SectionHead({
   kicker,
   title,
-  note,
 }: {
   kicker: string;
   title: React.ReactNode;
-  note: string;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-6">
-      <div className="min-w-0">
-        <p className="font-tape text-xs tracking-[0.22em] text-cream/50 uppercase">
-          {kicker}
-        </p>
-        <h2 className="mt-3 font-poster text-[clamp(2.4rem,6vw,4.6rem)] leading-[0.9] break-words uppercase">
-          {title}
-        </h2>
-      </div>
-      <p className="max-w-sm text-cream/60">{note}</p>
+    <div>
+      <p className="font-tape text-xs tracking-[0.22em] text-cream/50 uppercase">
+        {kicker}
+      </p>
+      <h2 className="mt-3 font-poster text-[clamp(2.4rem,6vw,4.6rem)] leading-[0.9] break-words uppercase">
+        {title}
+      </h2>
     </div>
-  );
-}
-
-/* ---------- Liner notes ---------- */
-
-function LinerNotes() {
-  const credits = [
-    ["Lead vocals", "Founders' posts on X"],
-    ["Backing vocals", "The team on LinkedIn"],
-    ["Rhythm section", "Your changelog and launches"],
-    ["Personnel", "Headcount, from people search"],
-    ["Artwork", "Your homepage, January vs December"],
-    ["Producer", "Olostep, scraping the public web"],
-  ];
-  return (
-    <section
-      id="liner-notes"
-      className="relative mx-auto max-w-[1240px] scroll-mt-6 px-5 pb-24 sm:px-8"
-    >
-      <div className="relative overflow-hidden rounded-[2rem] bg-cream p-8 text-wax sm:p-14">
-        <div
-          aria-hidden
-          className="gh-spin-slower pointer-events-none absolute -right-40 -bottom-40 size-[30rem] rounded-full opacity-[0.07]"
-          style={{
-            background:
-              "repeating-radial-gradient(circle, #121110 0 2px, transparent 2px 7px)",
-          }}
-        />
-        <div className="relative grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-          <div>
-            <p className="font-tape text-xs tracking-[0.22em] text-wax/50 uppercase">
-              Liner notes
-            </p>
-            <h2 className="mt-3 font-poster text-[clamp(2.6rem,6vw,5rem)] leading-[0.88] uppercase">
-              Who played
-              <br />
-              on your record
-            </h2>
-            <p className="mt-5 max-w-sm text-wax/70">
-              Five sources, one album. Every number comes from the public record
-              for your company. Nothing is made up, and nothing is from a
-              template.
-            </p>
-          </div>
-          <dl className="self-end">
-            {credits.map(([role, who]) => (
-              <div
-                key={role}
-                className="group flex items-baseline gap-3 border-b border-wax/15 py-3.5"
-              >
-                <dt className="font-tape text-xs tracking-[0.16em] text-wax/55 uppercase">
-                  {role}
-                </dt>
-                <span className="flex-1 border-b border-dotted border-wax/25 transition-colors group-hover:border-tomato" />
-                <dd className="text-right font-poster text-lg tracking-wide uppercase sm:text-2xl">
-                  {who}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <div className="relative mt-12 flex flex-wrap items-center justify-between gap-6 border-t border-wax/15 pt-8">
-          <p className="font-poster text-3xl uppercase sm:text-4xl">
-            Ready for the needle drop?
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              window.scrollTo({ top: 0, behavior: "smooth" });
-              document
-                .getElementById("gh-domain")
-                ?.focus({ preventScroll: true });
-            }}
-            className="cursor-pointer rounded-full bg-wax px-7 py-4 font-tape text-sm tracking-[0.14em] text-cream uppercase transition-colors hover:bg-tomato hover:text-wax"
-          >
-            Press my record ▶
-          </button>
-        </div>
-      </div>
-    </section>
   );
 }
