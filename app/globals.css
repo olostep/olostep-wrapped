@@ -329,6 +329,51 @@ body {
   -webkit-text-stroke: 1.5px rgba(244, 241, 255, 0.16);
 }
 
+/* DNS light: rings and sparks when the domain has an A record. */
+.dns-burst::before,
+.dns-burst::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid var(--lime);
+  animation: dns-ring 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.dns-burst::after {
+  animation-delay: 0.2s;
+}
+@keyframes dns-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(5);
+  }
+}
+
+.spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px;
+  border-radius: 9999px;
+  animation: spark 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes spark {
+  from {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-26px) scale(0.4);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

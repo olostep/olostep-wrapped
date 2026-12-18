@@ -8,6 +8,8 @@ import {
   useState,
 } from "react";
 
+import { type DnsResult, isDomain, normalizeDomain } from "../lib/domain";
+
 const SOURCES = [
   { name: "X posts", detail: "founders and the team" },
   { name: "LinkedIn", detail: "launches, hires, wins" },
@@ -20,21 +22,62 @@ const STORY_MS = 3800;
 const SLIDES = ["intro", "team", "shipped", "site", "share"] as const;
 type Slide = (typeof SLIDES)[number];
 
-function normalizeDomain(value: string) {
-  return (
-    value
-      .trim()
-      .toLowerCase()
-      .replace(/^https?:\/\//, "")
-      .replace(/^www\./, "")
-      .split(/[/?#]/)[0]
-      ?.replace(/\.$/, "") ?? ""
-  );
+type DnsStatus = "idle" | "checking" | "ok" | "fail";
+
+function dnsHint(status: DnsStatus, domain: string, ip = "") {
+  switch (status) {
+    case "idle":
+      return {
+        text: "Free. No login. Just the public record.",
+        tone: "text-mute",
+      };
+    case "checking":
+      return { text: `Looking up ${domain}…`, tone: "text-mute" };
+    case "ok":
+      return { text: `✓ ${domain} is live at ${ip}`, tone: "text-lime" };
+    case "fail":
+      return { text: `No A record for ${domain}. Typo?`, tone: "text-pink" };
+  }
 }
 
-function isDomain(value: string) {
-  return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(
-    value,
+const SPARKS = [
+  "--lime",
+  "--sky",
+  "--violet",
+  "--pink",
+  "--orange",
+  "--lime",
+  "--sky",
+  "--pink",
+];
+
+/** Green when the domain has an A record (with a burst), red when it doesn't. */
+function DnsLight({ status }: { status: DnsStatus }) {
+  const look = {
+    idle: "bg-white/15",
+    checking: "animate-pulse bg-mute",
+    ok: "dns-burst pop bg-lime shadow-[0_0_12px_var(--lime)]",
+    fail: "bg-pink shadow-[0_0_12px_var(--pink)]",
+  }[status];
+  return (
+    <span
+      aria-hidden
+      className={`relative mr-1 inline-flex size-2.5 shrink-0 rounded-full ${look}`}
+    >
+      {status === "ok" &&
+        SPARKS.map((color, i) => (
+          <span
+            key={i}
+            className="spark"
+            style={
+              {
+                background: `var(${color})`,
+                "--a": `${i * 45}deg`,
+              } as CSSProperties
+            }
+          />
+        ))}
+    </span>
   );
 }
 
@@ -50,6 +93,38 @@ export default function Home() {
   const typed = normalizeDomain(raw);
   const preview = isDomain(typed) ? typed : "";
   const domain = reading ?? (preview || "yourcompany.com");
+  const [dns, setDns] = useState<(DnsResult & { domain: string }) | null>(null);
+
+  // Look up DNS as they type, debounced so we don't query every keystroke.
+  useEffect(() => {
+    if (!preview) return;
+    const controller = new AbortController();
+    const id = setTimeout(() => {
+      fetch(`/api/dns?domain=${encodeURIComponent(preview)}`, {
+        signal: controller.signal,
+      })
+        .then((res) => res.json() as Promise<DnsResult>)
+        .then((result) => setDns({ ...result, domain: preview }))
+        .catch(() => undefined); // aborted by the next keystroke, or offline
+    }, 400);
+    return () => {
+      clearTimeout(id);
+      controller.abort();
+    };
+  }, [preview]);
+
+  const dnsStatus: DnsStatus = !preview
+    ? "idle"
+    : dns?.domain !== preview
+      ? "checking"
+      : dns.ok
+        ? "ok"
+        : "fail";
+  const hint = error
+    ? { text: error, tone: "text-pink" }
+    : reading
+      ? { text: `Reading the public record for ${reading}…`, tone: "text-mute" }
+      : dnsHint(dnsStatus, preview, dns?.addresses[0]);
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -152,6 +227,7 @@ export default function Home() {
                     }}
                     className="min-w-0 flex-1 bg-transparent py-3 font-display text-xl font-semibold tracking-tight text-chalk outline-none placeholder:text-chalk/25 sm:text-2xl"
                   />
+                  <DnsLight status={dnsStatus} />
                   <button
                     type="submit"
                     className="group/btn relative shrink-0 overflow-hidden rounded-full bg-lime px-5 py-3.5 font-display text-base font-bold text-void transition-transform hover:scale-[1.04] active:scale-95 sm:px-7"
@@ -167,13 +243,10 @@ export default function Home() {
                 </div>
               </div>
               <p
-                className={`mt-4 pl-6 font-mono text-xs ${error ? "text-pink" : "text-mute"}`}
+                className={`mt-4 pl-6 font-mono text-xs ${hint.tone}`}
                 aria-live="polite"
               >
-                {error ||
-                  (reading
-                    ? `Reading the public record for ${reading}…`
-                    : "Free. No login. Just the public record.")}
+                {hint.text}
               </p>
             </form>
 
