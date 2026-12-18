@@ -87,7 +87,9 @@ export default function AgentCrew({ run }: { run: Run | null }) {
     }));
   const atWork = tasks.filter((t) => statusOf(t) === "running").length;
   const found = tasks.reduce((sum, t) => sum + t.findings, 0);
-  const latest = finished ? undefined : run.findings?.[0];
+  const latest = finished
+    ? undefined
+    : run.findings?.find((f) => f.status !== "rejected");
   const summary = finished
     ? `${tasks.length} agents · ${found} found`
     : atWork
@@ -227,7 +229,10 @@ export default function AgentCrew({ run }: { run: Run | null }) {
                 {latest.agent}
               </span>
               <span className="mt-1 line-clamp-2 text-[12.5px] leading-snug">
-                {latest.headline}
+                {latest.topic === "turning-point" &&
+                latest.status !== "verified"
+                  ? "Checking the source for a possible turning point…"
+                  : latest.headline}
               </span>
             </a>
           )}

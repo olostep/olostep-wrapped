@@ -134,6 +134,8 @@ export function Bands({ record = false }: { record?: boolean }) {
         "First big move",
         "On repeat",
         "Plot twist",
+        "Record scratch",
+        "Encore",
         "The crowd goes wild",
         "Then vs. now",
         "Your 2026 cover",

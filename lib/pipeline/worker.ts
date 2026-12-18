@@ -164,10 +164,7 @@ export async function execute(work: Lease) {
           )
             return stop(state, "Research incomplete. Retry the job.", true);
           if (output.cards.length < 3)
-            return stop(
-              state,
-              "Fewer than three distinct verified achievements",
-            );
+            return stop(state, "Fewer than three distinct verified events");
           state.cards = output.cards;
           state.albumTitle = output.albumTitle;
           state.result = "complete";

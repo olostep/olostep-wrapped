@@ -5,6 +5,8 @@ const beats = {
   move: "First big move",
   repeat: "On repeat",
   twist: "Plot twist",
+  setback: "Record scratch",
+  comeback: "Encore",
   impact: "The crowd goes wild",
   milestone: "Milestone",
 };
@@ -16,6 +18,27 @@ export type Track = { id: string; label: string; title: string } & (
   | { kind: "comparison"; then: Song; now: Song }
   | { kind: "outro"; highlights: Song[] }
 );
+
+function coverHighlights(cards: Song[]) {
+  if (cards.length <= 3) return cards;
+  const first = cards[0]!;
+  const last = cards[cards.length - 1]!;
+  // Keep the reversal and the return together, even if a routine event came later.
+  const setback = cards.find((c) => c.beat === "setback");
+  if (setback) {
+    const comeback = cards
+      .slice(cards.indexOf(setback) + 1)
+      .find((c) => c.beat === "comeback");
+    if (comeback && setback !== first) return [first, setback, comeback];
+    if (comeback && comeback !== last) return [first, comeback, last];
+  }
+  const middle = cards.slice(1, -1);
+  const highlight =
+    middle.find((c) => c.beat === "setback" || c.beat === "comeback") ??
+    middle.find((c) => c.beat === "twist") ??
+    middle[0]!;
+  return [first, highlight, last];
+}
 
 export function tracksFor(
   name: string,
@@ -65,8 +88,6 @@ export function tracksFor(
       card,
     });
   });
-  const first = cards[0]!;
-  const last = cards[cards.length - 1]!;
   // A pair must be intentional; unrelated early and late headlines aren't a comparison.
   const pair = cards.filter((card) => card.contrast?.trim());
   const [then, now] = pair;
@@ -80,19 +101,17 @@ export function tracksFor(
       id: "change",
       kind: "comparison",
       label: "Then vs. now",
-      title: "Look how far you came.",
+      title: "What changed?",
       then,
       now,
     });
   }
-  const middle = cards.slice(1, -1);
-  const highlight = middle.find((c) => c.beat === "twist") ?? middle[0];
   tracks.push({
     id: "cover",
     kind: "outro",
     label: "Your 2026 cover",
     title: run.albumTitle || `${name}’s greatest hits`,
-    highlights: highlight ? [first, highlight, last] : cards,
+    highlights: coverHighlights(cards),
   });
   return tracks;
 }

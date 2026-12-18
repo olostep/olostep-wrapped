@@ -218,6 +218,87 @@ test("reject hallucinated references, unsupported headline figures and repeated 
   ).toEqual([{ ...card, jobId: job.id }]);
 });
 
+test("a documented leadership change qualifies for research and survives a crowded editor shortlist", async () => {
+  const quote = "On May 1, 2026, the board announced the CEO's departure.";
+  const { report, screening, findings } = ground(
+    job,
+    task,
+    [{ ...pages[0]!, text: quote }],
+    {
+      company: job.company,
+      exclusion: "",
+      leads: [],
+      findings: [
+        {
+          ...finding,
+          claim: "The CEO stepped down",
+          quote,
+          signal: "turningPoint",
+          topic: "people",
+          confidence: 0.85,
+        },
+        {
+          ...finding,
+          quote: "An unsupported allegation",
+          signal: "turningPoint",
+        },
+      ],
+    },
+    5,
+  );
+  expect(screening).toMatchObject({ route: "targeted", score: 3 });
+  expect(findings).toHaveLength(1);
+  expect(findings[0]?.topic).toBe("turning-point");
+  const state = { ...structuredClone(job), screening };
+  expect(queries(state, { ...task, agent: "people" }).join(" ")).toContain(
+    "reinstated",
+  );
+  expect(queries(state, { ...task, agent: "media" }).join(" ")).toContain(
+    "investigation",
+  );
+  const departure = report.evidence[0]!;
+  state.reports.discovery = {
+    ...report,
+    evidence: [
+      ...Array.from({ length: 70 }, (_, i) => ({
+        ...departure,
+        id: `release-${i}`,
+        turningPoint: false,
+        confidence: 1,
+        claim: `Release ${i}`,
+        quote: `Version ${i} was released.`,
+        sourceUrl: `https://example.com/releases/${i}`,
+      })),
+      departure,
+    ],
+  };
+  const card = {
+    beat: "setback",
+    contrast: "",
+    headline: "The CEO stepped down",
+    copy: "The board announced the departure.",
+    evidenceIds: [departure.id],
+  };
+  const generate = vi.spyOn(model, "generate").mockResolvedValue({
+    value: { albumTitle: "", cards: [card] },
+    tokens: 10,
+  });
+  try {
+    const output = await edit(state, AbortSignal.timeout(1000));
+    expect(generate).toHaveBeenCalledTimes(1);
+    const [schema, , input] = generate.mock.calls[0]!;
+    const { facts } = input as { facts: { id: string }[] };
+    expect(facts).toHaveLength(64);
+    expect(facts.map((f) => f.id)).toContain(departure.id);
+    expect(schema.safeParse({ albumTitle: "", cards: [card] }).success).toBe(
+      true,
+    );
+    expect(output.cards).toMatchObject([card]);
+  } finally {
+    generate.mockRestore();
+  }
+});
+
 test("the editor keeps the story but drops a cover based on a rejected event", async () => {
   const state = structuredClone(job);
   const { report } = ground(

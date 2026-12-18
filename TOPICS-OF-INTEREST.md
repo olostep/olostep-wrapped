@@ -10,6 +10,7 @@ What we want to know about a company's year, and where we look for it. Research 
 - **Partnerships:** partners, integrations and announced customers.
 - **Events:** conferences, talks, meetups, hackathons and demo days they spoke at, sponsored, exhibited at or hosted.
 - **Advertising:** what the company advertised, where and when.
+- **Turning points:** founder departures and returns, reversals, outages, shutdowns, investigations, disputes and recoveries. Seek primary records or reputable independent reporting, including responses and outcomes. Distinguish a documented action from the allegation behind it.
 - **Anything else that shows progress**, such as funding, press or awards.
 
 ## Where we look
