@@ -1,3 +1,9 @@
+## Hackathon
+
+This is a hackathon. Build the working feature as fast as possible. Code quality does not matter: skip polish, refactors, tests, and structure that slow the demo down.
+
+Agents own this repo. Work in small iterations: one slice of the feature, then commit and push to `main` before starting the next. Do not wait for a separate commit or push instruction.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
