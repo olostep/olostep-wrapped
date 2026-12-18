@@ -8,7 +8,12 @@ import {
 } from "react";
 import Image from "next/image";
 
-import { type DnsResult, isDomain, normalizeDomain } from "../lib/domain";
+import {
+  type DnsResult,
+  isDomain,
+  normalizeDomain,
+  type Version,
+} from "../lib/domain";
 
 import AdTransparency from "./ad-transparency";
 import { Research } from "./research";
@@ -246,6 +251,39 @@ const EXPERIMENTS = [
 ] as const;
 type Experiment = (typeof EXPERIMENTS)[number]["id"];
 
+// Polls the server's commit and reloads the page once a different one is live.
+function useLiveVersion() {
+  const [version, setVersion] = useState<Version | null>(null);
+  useEffect(() => {
+    let first = "";
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    async function poll() {
+      try {
+        const res = await fetch("/api/version", {
+          cache: "no-store",
+          signal: AbortSignal.timeout(5000),
+        });
+        if (res.ok) {
+          const next = (await res.json()) as Version;
+          if (first && next.hash !== first) return location.reload();
+          first = next.hash;
+          if (!stopped) setVersion(next);
+        }
+      } catch {
+        // Restarting or offline: try again next round.
+      }
+      if (!stopped) timer = setTimeout(() => void poll(), 10_000);
+    }
+    void poll();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, []);
+  return version;
+}
+
 function ExperimentsBar({
   value,
   onChange,
@@ -253,6 +291,7 @@ function ExperimentsBar({
   value: Experiment;
   onChange: (id: Experiment) => void;
 }) {
+  const version = useLiveVersion();
   return (
     <div className="bg-[#0a2540] text-white">
       <div className="page-width flex h-9 items-center gap-3 text-xs">
@@ -276,6 +315,12 @@ function ExperimentsBar({
             </button>
           ))}
         </div>
+        {version && (
+          <p className="ml-auto min-w-0 truncate font-mono text-white/60">
+            <span className="sr-only">Last push: </span>
+            {version.hash} · {version.author}
+          </p>
+        )}
       </div>
     </div>
   );

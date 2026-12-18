@@ -42,3 +42,5 @@ export function isPublicDomain(value: string) {
 
 /** Response of GET /api/dns. */
 export type DnsResult = { ok: boolean };
+
+export type Version = { hash: string; author: string };
