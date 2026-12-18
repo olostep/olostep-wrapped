@@ -53,32 +53,58 @@ void main() { vUv = uv; gl_Position = vec4(position, 0.0, 1.0); }
 type Uniforms = Record<string, { value: unknown }>;
 
 /**
- * A full-screen fragment shader on a transparent canvas prepended to parent, drawn on GSAP's ticker so it stays
- * in step with the timeline that tweens its uniforms. The shader writes premultiplied colour.
+ * A WebGL canvas prepended to parent, drawn on GSAP's ticker so it stays in step with the
+ * timeline that tweens its uniforms. dpr is capped: soft fields look the same at 1.
+ * shortcut: size is read once, so resizing mid-splash stretches it; fine for a 5 s splash.
+ */
+export function glCanvas(parent: HTMLElement, maxDpr = 1) {
+  // A fresh canvas per mount: a lost context can't be reused (React remounts in dev).
+  const canvas = document.createElement("canvas");
+  canvas.className = "absolute inset-0 size-full";
+  parent.prepend(canvas);
+  const renderer = new Renderer({
+    canvas,
+    dpr: Math.min(devicePixelRatio, maxDpr),
+    alpha: true,
+    premultipliedAlpha: true,
+    antialias: false,
+  });
+  renderer.setSize(innerWidth, innerHeight);
+  const gl = renderer.gl;
+  let tick: ((time: number) => void) | undefined;
+  return {
+    renderer,
+    gl,
+    /** Calls draw(seconds since start) every frame, starting now. */
+    loop: (draw: (t: number) => void) => {
+      const start = gsap.ticker.time;
+      tick = (time) => draw(time - start);
+      tick(start);
+      gsap.ticker.add(tick);
+    },
+    destroy: () => {
+      if (tick) gsap.ticker.remove(tick);
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      canvas.remove();
+    },
+  };
+}
+
+/**
+ * A full-screen fragment shader on a glCanvas. The shader writes premultiplied colour;
  * uTime (s) and uRes (drawing-buffer px) are filled in. Returns the cleanup.
  */
 export function shader(
   parent: HTMLElement,
   fragment: string,
   uniforms: Uniforms,
-  scale = 1,
+  maxDpr = 1,
 ) {
-  // A fresh canvas per mount: a lost context can't be reused (React remounts in dev).
-  const canvas = document.createElement("canvas");
-  canvas.className = "absolute inset-0 size-full";
-  parent.prepend(canvas);
-  // Soft fields don't need retina pixels; capping keeps big screens smooth.
-  const renderer = new Renderer({
-    canvas,
-    dpr: Math.min(devicePixelRatio, 1) * scale,
-    alpha: true,
-    premultipliedAlpha: true,
-    antialias: false,
-  });
-  const gl = renderer.gl;
+  const view = glCanvas(parent, maxDpr);
+  const gl = view.gl;
   const all: Uniforms = {
     uTime: { value: 0 },
-    uRes: { value: [1, 1] },
+    uRes: { value: [gl.drawingBufferWidth, gl.drawingBufferHeight] },
     ...uniforms,
   };
   const program = new Program(gl, {
@@ -88,25 +114,34 @@ export function shader(
     depthTest: false,
   });
   const mesh = new Mesh(gl, { geometry: new Triangle(gl), program });
-  const resize = () => {
-    renderer.setSize(innerWidth, innerHeight);
-    all.uRes!.value = [gl.drawingBufferWidth, gl.drawingBufferHeight];
-  };
-  resize();
-  addEventListener("resize", resize);
-  const start = gsap.ticker.time;
-  const tick = (time: number) => {
-    all.uTime!.value = time - start;
-    renderer.render({ scene: mesh });
-  };
-  tick(start);
-  gsap.ticker.add(tick);
-  return () => {
-    gsap.ticker.remove(tick);
-    removeEventListener("resize", resize);
-    gl.getExtension("WEBGL_lose_context")?.loseContext();
-    canvas.remove();
-  };
+  view.loop((t) => {
+    all.uTime!.value = t;
+    view.renderer.render({ scene: mesh });
+  });
+  return view.destroy;
+}
+
+/**
+ * The domain, with "2026, wrapped." under it, drawn white on a transparent viewport-sized
+ * canvas: a mask for effects that build the words out of something else.
+ */
+export function textMask(domain: string, scale = 1) {
+  const w = Math.round(innerWidth * scale);
+  const h = Math.round(innerHeight * scale);
+  const canvas = Object.assign(document.createElement("canvas"), {
+    width: w,
+    height: h,
+  });
+  const ctx = canvas.getContext("2d")!;
+  const size = Math.min(150 * scale, (w * 0.85) / (domain.length * 0.56));
+  ctx.fillStyle = "#fff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `bold ${size}px Arial, Helvetica, sans-serif`;
+  ctx.fillText(domain, w / 2, h * 0.46);
+  ctx.font = `bold ${size * 0.36}px Arial, Helvetica, sans-serif`;
+  ctx.fillText("2026, wrapped.", w / 2, h * 0.46 + size * 0.95);
+  return canvas;
 }
 
 /** Runs a GSAP setup scoped to the root element and reverts it (SplitText included) on unmount. */
