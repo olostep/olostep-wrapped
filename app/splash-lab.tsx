@@ -51,6 +51,13 @@ const SPLASHES: Splash[] = [
     tech: "GSAP SplitText",
     Scene: dynamic(() => import("./splashes/scat")),
   },
+  {
+    id: "mercury",
+    name: "Mercury",
+    feel: "Glossy drops of blue spill from your click, dance on a swing pulse, then run together and flood the screen.",
+    tech: "WebGL metaballs · GSAP SplitText",
+    Scene: dynamic(() => import("./splashes/mercury")),
+  },
 ];
 
 function subscribeToMotion(notify: () => void) {
