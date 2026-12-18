@@ -8,6 +8,7 @@ This file is where we share rules: one file for every person and every coding ag
 
 ## Rules
 
+- **Pull before every step** (`git pull --rebase`): people push to `main` all the time, so start each change from the latest code.
 - **This repo is public.** Every secret (API keys, tokens, passwords, URLs with credentials) comes from an env var, never from code, comments, test data or commit messages.
 - **Hard rule: no secrets in this repo or its GitHub settings**: not in files, workflows, Actions secrets or variables, or logs (Actions logs are public). Production secrets live only in AWS Parameter Store under `/olostep-wrapped/prod/` (see `docs/hosting.md`).
 - **Local secrets go only in `.env.local`** at the repo root. Git ignores every `.env*` file except `.env.example` (names only, never values), and the secret scan (commit hook, `npm run check`, CI) blocks Olostep, OpenRouter, Langfuse and Postgres credentials and any other env file.
