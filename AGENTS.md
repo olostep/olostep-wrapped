@@ -10,6 +10,7 @@ This file is where we share rules: one file for every person and every coding ag
 
 - **This repo is public.** Every secret (API keys, tokens, passwords, URLs with credentials) comes from an env var, never from code, comments, test data or commit messages.
 - Read env vars only through `lib/env.ts` (ESLint blocks `process.env` everywhere else). Add each new one to its schema and to `.env.example`. Only `NEXT_PUBLIC_*` vars reach the browser, so never put a secret in one.
+- Keep replies to your user short: the outcome and anything you need from them, in a few lines. No long reports; we work at hackathon speed.
 - `npm run check` must pass before you push (the pre-push hook runs it). Never skip the hooks with `--no-verify`: fix what they report.
 
 ## Hackathon
