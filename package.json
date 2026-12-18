@@ -11,6 +11,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "eval:demo": "OLOSTEP_API_KEY=unused-by-demo tsx --conditions=react-server --env-file-if-exists=.env.local scripts/eval-demo.ts",
+    "dataset:google": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/google-results.ts",
     "slice": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/first-slice.ts",
     "trace:smoke": "OLOSTEP_API_KEY=unused-by-smoke tsx --conditions=react-server --env-file=.env.local scripts/trace-smoke.ts",
     "format": "prettier --write .",

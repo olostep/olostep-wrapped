@@ -36,6 +36,10 @@ The [CLI and API eligibility check](PIPELINE.md#company-eligibility) looks for p
 
 [datasets/companies.csv](datasets/companies.csv) contains 200 companies. Feed `domain` to the pipeline and use `company_name` to check which business it found. Use `category` to compare results across industries. The 2026 screening starts with all 200 companies unreviewed. A `lead_url` gives reviewers a starting point for checking the match. See the [review instructions](PIPELINE.md#testing-the-screen) and [sample decisions](datasets/eligibility-cases.csv).
 
+[Google results](datasets/google-results.json) stores the first page of organic results for each bare domain, keyed by `domain`. Each entry includes the retrieval time and ranked URLs, titles and snippets from [Olostep’s Google parser](https://docs.olostep.com/examples/google-search-js.md) (US English). `firstMatchingRank` is the first position held by the domain or a subdomain, or `null` if neither appeared.
+
+Run `npm run dataset:google` with `OLOSTEP_API_KEY` in `.env.local` to fill missing domains. Each completed search is saved immediately. Reruns skip saved domains. Use `-- --one` to try one missing domain first.
+
 ```mermaid
 pie showData
     title Company mix by category (200 companies)
