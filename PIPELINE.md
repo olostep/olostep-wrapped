@@ -99,6 +99,70 @@ All agents use [Olostep](https://docs.olostep.com/get-started/choose-a-tool.md) 
 
 Gap analysis sends unanswered questions back to the orchestrator while time and credits remain. The fact checker merges duplicates and drops unsupported claims. The writer turns verified highlights into a light roast with source links.
 
+## Findings store (planned)
+
+Agreed, not built yet. The way agents run in parallel is still in development; this section fixes only where their results go. Today each task's evidence sits inside `wrapped_jobs.state` (`reports[taskId].evidence`) with a single `eventDate`. That moves to two tables that every agent can write to:
+
+```sql
+-- One row per run of one agent for one company.
+create table wrapped_agent_runs (
+  id          uuid primary key default gen_random_uuid(),
+  agent       text not null,                -- 'product', 'events', 'ads', ...
+  domain      text not null,                -- company, normalized like normalizeDomain()
+  job_id      uuid references wrapped_jobs(id) on delete set null,
+  task_id     text,
+  status      text not null default 'running'
+              check (status in ('queued','running','done','failed')),
+  started_at  timestamptz not null default now(),
+  finished_at timestamptz,
+  input       jsonb not null default '{}',  -- question, queries
+  stats       jsonb not null default '{}',  -- searches, pages, credits, tokens
+  error       text,
+  trace_id    text                          -- Langfuse trace
+);
+
+-- One row per finding, from any agent.
+create table wrapped_findings (
+  id            uuid primary key default gen_random_uuid(),
+  domain        text not null,
+  topic         text not null check (topic in ('people','product-launch',
+                'product-change','partnership','event','progress')),
+  agent         text not null,              -- copied from the run, for easy queries
+  run_id        uuid not null references wrapped_agent_runs(id) on delete cascade,
+  created_at    timestamptz not null default now(),  -- when we found it
+  happened_from date not null,              -- when it happened in the real world,
+  happened_to   date not null,              -- inclusive; see the date rules below
+  headline      text not null,              -- format still open
+  description   text,                       -- format still open
+  sources       jsonb not null,             -- [{url, quote, screenshotRef, retrievedAt}]
+  confidence    real check (confidence between 0 and 1),
+  status        text not null default 'unverified'
+                check (status in ('unverified','verified','rejected')),
+  fingerprint   text not null,              -- stable per finding, e.g. topic + main source URL
+  check (happened_to >= happened_from),
+  unique (run_id, fingerprint)
+);
+create index on wrapped_findings (domain, topic);
+create index on wrapped_findings (domain, happened_from, happened_to);
+```
+
+Topics are the ones in [TOPICS-OF-INTEREST.md](TOPICS-OF-INTEREST.md): people, product launches, feature launches and product changes, partnerships, events, and other progress (funding, press, awards).
+
+**Dates.** `created_at` is when we found it. `happened_from` to `happened_to` is when it happened, and it is a range because sources rarely pin a day. Store the tightest range the source supports and never collapse it to one day; a card or timeline may show one date, the table keeps the range. The publication or crawl date is not the event date: a January post about a December launch is December.
+
+| Source says                    | `happened_from` | `happened_to`   |
+| ------------------------------ | --------------- | --------------- |
+| "Launched March 14, 2026"      | 2026-03-14      | 2026-03-14      |
+| "In March" (2026)              | 2026-03-01      | 2026-03-31      |
+| "Q2 2026"                      | 2026-04-01      | 2026-06-30      |
+| "This year", in a 2026-09 post | 2026-01-01      | the post's date |
+
+A finding counts for recap year Y when its range overlaps Y.
+
+**Writing.** Insert each finding as soon as it is grounded, not at the end of the run, so a crash keeps what was found. Use `on conflict (run_id, fingerprint) do nothing` so a resumed run never inserts twice. Agents only insert; the fact checker sets `status` and marks duplicates `rejected`.
+
+**Still open:** whether `wrapped_agent_runs` replaces `wrapped_tasks` once the parallel method lands; the format of headline and description; whether `topic` stays a fixed list.
+
 ## Tracing
 
 `lib/tracing.ts` sends each run to [Langfuse](https://langfuse.com) as one trace per Job. The job ID gives every worker the same trace ID. Tracing is off unless `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set. Enable `LANGFUSE_CAPTURE_IO=1` to capture tool output. Workers flush tracing after each task.
