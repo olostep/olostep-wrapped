@@ -412,6 +412,7 @@ export async function research(job: State, task: Work, signal: AbortSignal) {
           sources: batch.map(({ url, text }, index) => ({ index, url, text })),
         },
         signal,
+        agent,
       );
       const result = ground(job, task, batch, value, tokens, i * 8);
       result.founders = value.founders

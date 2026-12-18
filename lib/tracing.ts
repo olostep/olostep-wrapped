@@ -8,10 +8,9 @@
 // then just run `fn`. Inputs and outputs are recorded only with
 // LANGFUSE_CAPTURE_IO=1.
 //
-// TODO(ai-sdk): LLM generations are not traced yet, and must not be
-// hand-wrapped. `ai` is not installed. When it is added at 7.x, also add
-// @langfuse/vercel-ai-sdk and register LangfuseVercelAiSdkIntegration in
-// initTracing() below, with prompt and output recording tied to captureIo.
+// Model calls are plain HTTP (lib/pipeline/model.ts), so they are traced by
+// hand with traceGeneration. If the Vercel AI SDK (`ai` 7.x) is adopted, use
+// @langfuse/vercel-ai-sdk's LangfuseVercelAiSdkIntegration instead.
 import "server-only";
 import { LangfuseClient } from "@langfuse/client";
 import { LangfuseSpanProcessor } from "@langfuse/otel";
@@ -196,6 +195,77 @@ export function traceTool<T>(
   fn: (observation: Observation) => Promise<T>,
 ): Promise<T> {
   return observe(null, name, "tool", { input }, fn);
+}
+
+export type GenerationUsage = {
+  promptTokens?: number | null;
+  completionTokens?: number | null;
+  totalTokens?: number | null;
+  /** What the provider says the call cost, in USD. */
+  cost?: number | null;
+};
+
+/** What `fn` hands back to traceGeneration: its result, plus what to record. */
+export type GenerationResult<T> = {
+  result: T;
+  /** The model's raw answer. */
+  output?: unknown;
+  /** As reported in the provider's response. */
+  usage?: GenerationUsage;
+};
+
+const sizeOf = (value: unknown): number =>
+  typeof value === "string"
+    ? value.length
+    : (JSON.stringify(value ?? null)?.length ?? 0);
+
+/**
+ * A "generation" observation for one model call, nested under the task or
+ * step it is called from. Records the model, token usage and cost. The prompt
+ * and the answer are sent only with LANGFUSE_CAPTURE_IO=1; otherwise only
+ * their sizes in characters. A failed call is marked ERROR and rethrown.
+ */
+export async function traceGeneration<T>(
+  name: string,
+  call: { model: string; input: unknown },
+  fn: () => Promise<GenerationResult<T>>,
+): Promise<T> {
+  if (!globals.__wrappedTracing) return (await fn()).result;
+  const inputChars = sizeOf(call.input);
+  return startActiveObservation(
+    name,
+    async (generation) => {
+      generation.update({
+        model: call.model,
+        metadata: { inputChars },
+        ...(captureIo ? { input: call.input } : {}),
+      });
+      try {
+        const { result, output, usage } = await fn();
+        const tokens = Object.entries({
+          input: usage?.promptTokens,
+          output: usage?.completionTokens,
+          total: usage?.totalTokens,
+        }).flatMap(([key, n]) => (typeof n === "number" ? [[key, n]] : []));
+        generation.update({
+          metadata: { outputChars: sizeOf(output) },
+          usageDetails: Object.fromEntries(tokens) as Record<string, number>,
+          ...(typeof usage?.cost === "number"
+            ? { costDetails: { total: usage.cost } }
+            : {}),
+          ...(captureIo ? { output } : {}),
+        });
+        return result;
+      } catch (error) {
+        generation.update({
+          level: "ERROR",
+          statusMessage: error instanceof Error ? error.message : "Failed",
+        });
+        throw error;
+      }
+    },
+    { asType: "generation" },
+  );
 }
 
 /** Attaches scores to a job's trace, from any invocation. */

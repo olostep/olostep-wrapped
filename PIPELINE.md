@@ -107,5 +107,4 @@ Gap analysis sends unanswered questions back to the orchestrator while time and 
 - `traceStep(job, name, fn)`: a span for an orchestrator stage: `resolve`, `dispatch`, `review-gaps`, `verify` or `write`.
 - `traceTool(name, input, fn)`: a tool observation for the Olostep adapter. It nests under the task or step that called it. Pass the endpoint and target URL as `input` and report credits with `tool.update({ metadata: { credits } })`.
 - `scoreJob(job.id, scores)`: attaches scores to the job's trace from any invocation.
-
-LLM generations are not traced yet. Do not wrap them by hand. When `ai` 7.x is installed, add `@langfuse/vercel-ai-sdk` and register `LangfuseVercelAiSdkIntegration` in `initTracing()` (see the TODO in `lib/tracing.ts`).
+- `traceGeneration(name, { model, input }, fn)`: a generation observation for one model call, with token usage and cost. `generate()` in `lib/pipeline/model.ts` already uses it, so do not wrap model calls again.

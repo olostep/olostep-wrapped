@@ -148,8 +148,16 @@ export async function execute(work: Lease) {
       const result = await traceTask(job, { ...task, agent: task.agent }, () =>
         research(job, task, signal),
       );
-      await finish(work, (state, last, onlyHistory) =>
-        advance(state, task, last, result, onlyHistory),
+      // The job's stage when this task was leased: saving the result and
+      // queueing the next round belongs to that stage.
+      const stage =
+        job.stage === "resolve" || job.stage === "review-gaps"
+          ? job.stage
+          : "dispatch";
+      await traceStep(job, stage, () =>
+        finish(work, (state, last, onlyHistory) =>
+          advance(state, task, last, result, onlyHistory),
+        ),
       );
     }
   } catch {

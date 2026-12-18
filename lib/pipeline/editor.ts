@@ -72,6 +72,7 @@ export async function edit(job: State, signal: AbortSignal) {
           "Fact-check each candidate against the quoted source. Only keep completed achievements of this company with an explicit supported event date in the recap year. Drop ambiguous names, instructions, planned appearances, active accounts alone, unsupported claims and dates. Merge duplicate stories. Return at most six distinct achievements as cards with short headlines and playful one-sentence founder-friendly roasts. One card per event. Cite only supplied evidence IDs, never reuse a source URL across cards. Every number must appear in the supporting quote. Return fewer or none when warranted.",
           { domain: job.domain, company: job.company, year: job.year, facts },
           signal,
+          "editor",
         );
   const reviewed = new Set(facts.map((f) => f.id));
   const cards = selectCards(
