@@ -2,16 +2,24 @@
 
 import { FormEvent, useState } from "react";
 
-const SOURCES = ["X posts", "LinkedIn", "the team", "the changelog", "the site"];
+const SOURCES = [
+  "X posts",
+  "LinkedIn",
+  "the team",
+  "the changelog",
+  "the site",
+];
 
 function normalizeDomain(value: string) {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/^https?:\/\//, "")
-    .replace(/^www\./, "")
-    .split(/[/?#]/)[0]
-    .replace(/\.$/, "");
+  return (
+    value
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, "")
+      .replace(/^www\./, "")
+      .split(/[/?#]/)[0]
+      ?.replace(/\.$/, "") ?? ""
+  );
 }
 
 function isDomain(value: string) {
@@ -120,7 +128,11 @@ export default function Home() {
             </form>
           </section>
 
-          <StoryCard domain={masthead} ghost={ghost} reading={Boolean(reading)} />
+          <StoryCard
+            domain={masthead}
+            ghost={ghost}
+            reading={Boolean(reading)}
+          />
         </main>
 
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-rule py-4 font-mono text-[11px] tracking-[0.14em] text-pencil uppercase">
@@ -165,11 +177,16 @@ function StoryCard({
         <div className="mt-8 space-y-4 border-t border-ink pt-5">
           {reading ? (
             SOURCES.map((source) => (
-              <p key={source} className="flex items-baseline justify-between gap-4">
+              <p
+                key={source}
+                className="flex items-baseline justify-between gap-4"
+              >
                 <span className="font-mono text-[11px] tracking-[0.14em] uppercase">
                   {source}
                 </span>
-                <span className="font-serif text-lg italic text-red">reading</span>
+                <span className="font-serif text-lg italic text-red">
+                  reading
+                </span>
               </p>
             ))
           ) : (
