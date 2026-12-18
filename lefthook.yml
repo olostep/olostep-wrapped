@@ -1,0 +1,23 @@
+# Git hooks, installed by `npm install`. Docs: https://lefthook.dev
+pre-commit:
+  commands:
+    format:
+      run: npx prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+    secrets:
+      run: npx secretlint --maskSecrets {staged_files}
+
+pre-push:
+  commands:
+    check:
+      run: npm run check
+
+# Tell people when the shared rules changed under them.
+post-merge:
+  commands:
+    rules-changed:
+      run: git diff --quiet ORIG_HEAD HEAD -- AGENTS.md || echo "AGENTS.md (team rules) changed. Read it - git diff ORIG_HEAD HEAD -- AGENTS.md"
+post-rewrite:
+  commands:
+    rules-changed:
+      run: '[ "{1}" != rebase ] || git diff --quiet ORIG_HEAD HEAD -- AGENTS.md || echo "AGENTS.md (team rules) changed. Read it - git diff ORIG_HEAD HEAD -- AGENTS.md"'

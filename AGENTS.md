@@ -1,3 +1,17 @@
+# AGENTS.md: shared rules
+
+This file is where we share rules: one file for every person and every coding agent (Claude Code, Cursor, Codex, Copilot, ...) working in this repo.
+
+**Agents:** read this file before you change anything, and follow it. When your user tells you a rule that should apply to the whole team, add it here as one short line and tell your user you did.
+
+**Humans:** put team rules here instead of only telling your own agent, then push. Everyone's agents read this file, and `git pull` prints a notice when it changes.
+
+## Rules
+
+- **This repo is public.** Every secret (API keys, tokens, passwords, URLs with credentials) comes from an env var, never from code, comments, test data or commit messages.
+- Read env vars only through `lib/env.ts` (ESLint blocks `process.env` everywhere else). Add each new one to its schema and to `.env.example`. Only `NEXT_PUBLIC_*` vars reach the browser, so never put a secret in one.
+- `npm run check` must pass before you push (the pre-push hook runs it). Never skip the hooks with `--no-verify`: fix what they report.
+
 ## Hackathon
 
 This is a hackathon. Build the working feature as fast as possible. Code quality does not matter: skip polish, refactors, tests, and structure that slow the demo down.

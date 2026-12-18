@@ -29,10 +29,37 @@ The before-and-after site is the piece meant to travel. A founder can post the t
 ## Local development
 
 ```bash
-npm install
-npm run dev
+npm install                 # also installs the git hooks
+cp .env.example .env.local  # then fill in the values
+npm run dev                 # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+## Rules live in AGENTS.md
 
-`npm run typecheck` generates Next.js route types and runs `tsc --noEmit`. The same check runs in GitHub Actions on pushes to `main` and on pull requests.
+[AGENTS.md](AGENTS.md) holds the shared rules for people and their coding agents. Read it, and add a rule there when the team agrees on one. Claude Code reads it through `CLAUDE.md`; `git pull` prints a notice when it changes.
+
+## Env vars and secrets
+
+This repo is public, so every secret is an env var. `lib/env.ts` is the only file that reads `process.env` (ESLint enforces this). It validates every variable with Zod when the server starts, and a missing or invalid one fails the server with a message naming it. To add a variable, add it to the schema in `lib/env.ts` and to `.env.example`. Real values go in `.env.local` (git-ignored) or the server's environment.
+
+## How we work
+
+- **Push straight to `main`.** That's the default. Branches and PRs are fine for risky changes or when you want a review.
+- **Pull often** (`git pull --rebase`), commit small, push often.
+- **Hooks** (lefthook, installed by `npm install`):
+  - on commit: Prettier formats your staged files and secretlint blocks API keys and other secrets.
+  - on push: `npm run check` (types, lint with zero warnings, formatting, secret scan) must pass.
+- **CI** runs `npm run check` and `npm run build` on every push and PR. If `main` is red, fixing it comes first.
+- Don't skip hooks with `--no-verify`. CI catches it anyway.
+
+## Scripts
+
+| Command           | What it does                                               |
+| ----------------- | ---------------------------------------------------------- |
+| `npm run dev`     | Dev server                                                 |
+| `npm run check`   | Type check, lint, format check, secret scan: the push gate |
+| `npm run secrets` | Scan every tracked file for secrets                        |
+| `npm run format`  | Format everything                                          |
+| `npm run build`   | Production build                                           |
+
+TypeScript runs with `strict` plus `noUncheckedIndexedAccess` (array and record lookups may be `undefined`), and ESLint uses type-aware rules (no floating promises, no unsafe `any`).
