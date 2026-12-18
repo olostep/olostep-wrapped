@@ -28,6 +28,12 @@ The before-and-after site is the piece meant to travel. A founder can post the t
 
 See the [research pipeline proposal](PIPELINE.md) for the diagram and how agents use Google and Olostep to verify event participation.
 
+## Pipeline test data
+
+[datasets/companies.csv](datasets/companies.csv) contains 200 companies. Feed `domain` to the pipeline and use `company_name` to check which business it found.
+
+The first 44 companies come from the [Devon County Show](https://devoncountyshow.co.uk/traders-list/) and the next 26 from [McConkey’s Market](https://www.mcconkeysmarket.com/craft-vendors). These listings give you a place to check event mentions for smaller businesses. The next 80 mix [Hacker News launches](https://news.ycombinator.com/launches?next=46232434) with international companies across industries. The last 50 are a tech-only sample covering developer tools, security, business software, AI, hardware and robotics.
+
 ## Local development
 
 ```bash
