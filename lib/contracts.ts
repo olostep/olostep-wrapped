@@ -30,7 +30,8 @@ export const JobSchema = z.object({
     "done",
     "failed",
   ]),
-  deadline: z.iso.datetime(),
+  // Legacy jobs and the standalone changelog slice only.
+  deadline: z.iso.datetime().optional(),
   remainingCredits: z.number().int().nonnegative(),
   /** null while the job is running. */
   result: z.enum(["complete", "insufficient-evidence", "failed"]).nullable(),

@@ -5,7 +5,6 @@ import { roles, research } from "./research";
 import { edit } from "./editor";
 import {
   claim,
-  expire,
   finish,
   setup,
   type Lease,
@@ -60,10 +59,7 @@ export function advance(
     }));
   }
   if (!last) return [];
-  if (
-    job.stage === "dispatch" &&
-    Date.parse(job.deadline) - Date.now() > 200000
-  ) {
+  if (job.stage === "dispatch") {
     const next: Work[] = [];
     const seen = new Set<string>();
     for (const [parentTaskId, report] of Object.entries(job.reports)) {
@@ -98,9 +94,7 @@ export function advance(
 
 export async function execute(work: Lease) {
   const { job, task } = work;
-  const signal = AbortSignal.timeout(
-    Math.max(1, Math.min(120000, Date.parse(job.deadline) - Date.now())),
-  );
+  const signal = AbortSignal.timeout(120000);
   try {
     if (work.attempts > 3) throw new Error("Too many interrupted attempts");
     if (task.agent === "editor") {
@@ -160,13 +154,8 @@ export async function prepare() {
 // One poller per process, batching work instead of opening a connection per job.
 export async function runWorker(signal: AbortSignal, jobId?: string) {
   const active = new Set<Promise<void>>();
-  let sweep = 0;
   while (!signal.aborted) {
     try {
-      if (Date.now() > sweep) {
-        await expire();
-        sweep = Date.now() + 3000;
-      }
       if (active.size < 48) {
         const batch = await claim(48 - active.size, jobId);
         for (const lease of batch) {

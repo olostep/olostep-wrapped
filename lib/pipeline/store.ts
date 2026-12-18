@@ -70,8 +70,9 @@ export async function setup() {
   await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(71622026)`;
     await tx`create table if not exists wrapped_jobs (
-      id uuid primary key, state jsonb not null, deadline timestamptz not null, finished boolean not null default false)`;
-    await tx`create index if not exists wrapped_expiry on wrapped_jobs(deadline) where not finished`;
+      id uuid primary key, state jsonb not null, deadline timestamptz, finished boolean not null default false)`;
+    // Older installations required a job deadline. Keep historical values intact.
+    await tx`alter table wrapped_jobs alter column deadline drop not null`;
     await tx`create table if not exists wrapped_tasks (
       job_id uuid references wrapped_jobs(id) on delete cascade, id text, task jsonb not null,
       available timestamptz not null default now(), lease uuid, attempts integer not null default 0,
@@ -92,7 +93,6 @@ export async function startJob(raw: unknown) {
     domain,
     year,
     stage: "resolve",
-    deadline: new Date(Date.now() + 600000).toISOString(),
     remainingCredits: 12,
     result: null,
     company: domain,
@@ -101,7 +101,7 @@ export async function startJob(raw: unknown) {
   };
   const sql = db();
   await sql.begin(async (tx) => {
-    await tx`insert into wrapped_jobs(id,state,deadline) values(${job.id},${tx.json(job)},${job.deadline})`;
+    await tx`insert into wrapped_jobs(id,state) values(${job.id},${tx.json(job)})`;
     await enqueue(tx, job.id, [
       {
         id: "discovery",
@@ -138,20 +138,12 @@ export async function claim(limit: number, jobId?: string) {
   const sql = db();
   return sql<Lease[]>`with ready as (
     select t.job_id,t.id from wrapped_tasks t join wrapped_jobs j on j.id=t.job_id
-    where ${jobId ? sql`t.job_id=${jobId}` : sql`true`} and t.status in ('queued','running') and t.available<=now() and not j.finished and j.deadline>now()
+    where ${jobId ? sql`t.job_id=${jobId}` : sql`true`} and t.status in ('queued','running') and t.available<=now() and not j.finished
     order by t.available limit ${limit} for update of t skip locked
   ) update wrapped_tasks t set status='running',lease=gen_random_uuid(),
       available=now()+interval '140 seconds',attempts=t.attempts+1
     from ready r,wrapped_jobs j where t.job_id=r.job_id and t.id=r.id and j.id=t.job_id
     returning j.state as job,t.task,t.lease,t.attempts`;
-}
-
-export async function expire() {
-  const sql = db();
-  await sql`with expired as (
-    update wrapped_jobs set finished=true, state=state || '{"stage":"failed","result":"failed","reason":"Research deadline exceeded"}'::jsonb
-    where not finished and deadline<=now() returning id)
-    update wrapped_tasks set status='failed',lease=null where job_id in(select id from expired) and status in ('queued','running')`;
 }
 
 // Serialize sibling completions, fence stale workers and enqueue the next round atomically.
@@ -164,7 +156,7 @@ export async function finish(
   await sql.begin(async (tx) => {
     const [row] = await tx<
       { state: State }[]
-    >`select state from wrapped_jobs where id=${work.job.id} and not finished and deadline>now() for update`;
+    >`select state from wrapped_jobs where id=${work.job.id} and not finished for update`;
     if (!row) return;
     const updated =
       await tx`update wrapped_tasks set status=${failed ? "failed" : "done"},lease=null

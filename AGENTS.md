@@ -21,6 +21,7 @@ This is a hackathon. Build the working feature as fast as possible. Speed matter
 
 **Scale is not optional:** design for 1,000 concurrent users, each running a workflow of about 10 minutes.
 
+- Limit each research agent’s work without imposing a deadline on the whole pipeline.
 - Never run a workflow inside one HTTP request. Start it, return a job id at once, and let the page poll or stream progress.
 - Keep job state outside process memory, so a deploy or restart (we push to `main` often) doesn't lose running jobs. Steps must be safe to resume.
 - Every outbound call (Olostep, LLMs) is async, with a timeout, retries, and a concurrency limit. No blocking or CPU-heavy work on the request path.

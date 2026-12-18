@@ -26,7 +26,7 @@ const pages = [
     url: "https://example.com",
     text: quote,
     screenshotRef: null,
-    retrievedAt: job.deadline,
+    retrievedAt: "2026-12-01T00:00:00.000Z",
   },
 ];
 const finding = {
@@ -99,9 +99,9 @@ test("distinguish research failure from a completed quiet screen", () => {
   );
   expect(quiet.result).toBe("insufficient-evidence");
 });
-test("only the final sibling dispatches one follow-up round", () => {
+test("the final sibling dispatches one follow-up round even past a legacy deadline", () => {
   const state = structuredClone(job);
-  state.deadline = new Date(Date.now() + 600000).toISOString();
+  state.deadline = "2000-01-01T00:00:00.000Z";
   const result = ground(
     state,
     task,
