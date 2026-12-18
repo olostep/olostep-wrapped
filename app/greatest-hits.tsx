@@ -279,29 +279,23 @@ function Landing({
           <div className="min-w-0">
             <h1 className="font-poster text-[clamp(3.4rem,6.6vw,6.4rem)] leading-[0.86] tracking-[-0.01em] uppercase">
               <Line key={name ?? "you"} delayMs={80}>
-                {name ? (
-                  <span
-                    className="block break-words"
-                    style={{
-                      fontSize:
-                        name.length > 14
-                          ? "0.62em"
-                          : name.length > 9
-                            ? "0.8em"
-                            : undefined,
-                    }}
-                  >
-                    {name}&apos;s
-                  </span>
-                ) : (
-                  <>Your startup&apos;s</>
-                )}
+                <span
+                  className="block break-words"
+                  style={{
+                    fontSize:
+                      (name ?? "{Your startup}").length > 14
+                        ? "0.62em"
+                        : (name ?? "{Your startup}").length > 9
+                          ? "0.8em"
+                          : undefined,
+                  }}
+                >
+                  {name ?? "{Your startup}"}
+                </span>
               </Line>
               <Line delayMs={200}>
-                <span className="text-acid">Greatest hits</span>
-              </Line>
-              <Line delayMs={320}>
-                of <span className="gh-outline text-transparent">2026</span>
+                <span className="text-acid">wrapped,</span>{" "}
+                <span className="gh-outline text-transparent">2026</span>
               </Line>
             </h1>
             <p
@@ -357,15 +351,7 @@ function Landing({
                     >
                       <span className="size-2.5 rounded-full bg-acid" />
                     </span>
-                  ) : theme?.icon ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- remote brand icon
-                    <img
-                      key={theme.brand.domain}
-                      src={theme.icon}
-                      alt=""
-                      className="gh-fade size-8 shrink-0 rounded-lg object-cover"
-                    />
-                  ) : (
+                  ) : theme ? null : (
                     <span
                       aria-hidden
                       className={`size-2.5 shrink-0 rounded-full ${
@@ -383,17 +369,44 @@ function Landing({
                 <button
                   type="submit"
                   aria-label="Press play"
-                  className="group relative grid size-[4.6rem] shrink-0 cursor-pointer place-items-center rounded-full bg-tomato text-wax transition-transform hover:scale-105 active:scale-95 sm:size-20"
+                  className={`group relative grid size-[4.6rem] shrink-0 cursor-pointer place-items-center rounded-full bg-tomato text-wax transition-[transform,background-color] duration-500 hover:scale-105 active:scale-95 sm:size-20 ${theme ? "ring-2 ring-cream/50" : ""}`}
+                  style={theme ? { backgroundColor: theme.sleeve } : undefined}
                 >
                   <span className="absolute inset-0 rounded-full border-2 border-dashed border-wax/30 gh-spin-slow" />
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="relative ml-1 size-7 transition-transform group-hover:scale-110"
-                    fill="currentColor"
-                    aria-hidden
-                  >
-                    <path d="M7 4.5v15l12.5-7.5z" />
-                  </svg>
+                  {theme?.icon ? (
+                    <>
+                      <span
+                        key={theme.brand.domain}
+                        className="gh-fade relative grid size-12 place-items-center rounded-2xl bg-cream"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element -- remote brand icon */}
+                        <img
+                          src={theme.icon}
+                          alt=""
+                          className="size-9 rounded-lg object-contain"
+                        />
+                      </span>
+                      <span className="absolute -right-0.5 -bottom-0.5 grid size-7 place-items-center rounded-full bg-tomato">
+                        <svg
+                          viewBox="0 0 24 24"
+                          className="ml-0.5 size-3.5"
+                          fill="currentColor"
+                          aria-hidden
+                        >
+                          <path d="M7 4.5v15l12.5-7.5z" />
+                        </svg>
+                      </span>
+                    </>
+                  ) : (
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="relative ml-1 size-7 transition-transform group-hover:scale-110"
+                      fill="currentColor"
+                      aria-hidden
+                    >
+                      <path d="M7 4.5v15l12.5-7.5z" />
+                    </svg>
+                  )}
                 </button>
               </div>
               <p
@@ -421,13 +434,6 @@ function Landing({
               <p className="sr-only" aria-live="polite">
                 {dnsState === "ok" ? `${preview} found` : ""}
               </p>
-              {theme?.image && (
-                <SharePreview
-                  key={theme.image}
-                  src={theme.image}
-                  domain={theme.brand.domain}
-                />
-              )}
             </form>
           </div>
 
@@ -454,26 +460,6 @@ function Landing({
         </div>
       </footer>
     </>
-  );
-}
-
-/** The site's own share card (og:image, via /api/brand): an asset to build with. */
-function SharePreview({ src, domain }: { src: string; domain: string }) {
-  const [broken, setBroken] = useState(false);
-  if (broken) return null;
-  return (
-    <figure className="gh-fade mt-5 max-w-[20rem]">
-      {/* eslint-disable-next-line @next/next/no-img-element -- remote share card */}
-      <img
-        src={src}
-        alt={`Share preview of ${domain}`}
-        onError={() => setBroken(true)}
-        className="w-full rounded-xl border border-cream/15"
-      />
-      <figcaption className="mt-2 font-tape text-xs tracking-wide wrap-anywhere text-cream/50">
-        Share preview · {domain}
-      </figcaption>
-    </figure>
   );
 }
 

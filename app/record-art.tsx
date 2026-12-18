@@ -2,7 +2,7 @@
 
 // The record itself, shared by the turntable and the full-screen pressing intro:
 // the sleeve (a generated pattern, or the company's own branding) and the disc.
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 
 import type { BrandTheme } from "./brand-theme";
 
@@ -140,19 +140,28 @@ export function Cover({
         >
           {title}
         </p>
+        {theme?.icon && (
+          // eslint-disable-next-line @next/next/no-img-element -- remote brand icon
+          <img
+            src={theme.icon}
+            alt=""
+            className="size-[13cqw] shrink-0 rounded-[2.5cqw] object-contain"
+          />
+        )}
       </div>
     </div>
   );
 }
 
 /**
- * Brand artwork: the logo as an oversized stencil cut off the edge, over rings in
- * the brand's second colour; or the share image as a duotone print when there's no logo.
+ * Brand artwork: the site's share image; without one, the logo as an oversized
+ * stencil cut off the edge, over rings in the brand's second colour.
  */
 function BrandArt({ theme, domain }: { theme: BrandTheme; domain: string }) {
   const variant = hash(domain) % 2;
-  if (!theme.logo && !theme.iconArt && theme.image)
-    return <Duotone theme={theme} />;
+  const [broken, setBroken] = useState(false);
+  if (theme.image && !broken)
+    return <ShareArt src={theme.image} onError={() => setBroken(true)} />;
   return (
     <div className="absolute inset-x-0 top-0 h-[74%] overflow-hidden">
       <svg
@@ -264,31 +273,24 @@ function Card({ children, square }: { children: ReactNode; square?: boolean }) {
   );
 }
 
-function Duotone({ theme }: { theme: BrandTheme }) {
+/** The site's share card as the cover art, whole, over a blurred copy of itself. */
+function ShareArt({ src, onError }: { src: string; onError: () => void }) {
   return (
     <div className="absolute inset-x-0 top-0 h-[74%] overflow-hidden">
       {/* eslint-disable-next-line @next/next/no-img-element -- remote brand art */}
       <img
-        src={theme.image ?? ""}
+        src={src}
         alt=""
         aria-hidden
-        className="absolute inset-0 size-full object-cover contrast-[1.35] grayscale"
+        className="absolute inset-0 size-full scale-125 object-cover opacity-60 blur-xl"
       />
-      <span
-        className="absolute inset-0 mix-blend-multiply"
-        style={{ background: theme.sleeve }}
-      />
-      <span
-        className="absolute inset-0 mix-blend-screen"
-        style={{ background: theme.bg }}
-      />
-      <span
-        className="absolute inset-0 opacity-25 mix-blend-overlay"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle, #000 0.7px, transparent 0.8px)",
-          backgroundSize: "1.6cqw 1.6cqw",
-        }}
+      {/* eslint-disable-next-line @next/next/no-img-element -- remote brand art */}
+      <img
+        src={src}
+        alt=""
+        aria-hidden
+        onError={onError}
+        className="absolute inset-0 size-full object-contain pt-[9%]"
       />
     </div>
   );
