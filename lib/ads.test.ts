@@ -34,7 +34,7 @@ test("decodes ads, keeping only https links", () => {
       id: "CR1",
       advertiser: "Hubspot, Inc.",
       format: "text",
-      image: "https://tpc.googlesyndication.com/archive/simgad/1",
+      image: "/api/preview/1",
       days: 5,
       firstShown: "2026-04-27T18:34:03.000Z",
       lastShown: "2026-05-01T14:00:28.000Z",

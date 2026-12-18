@@ -17,7 +17,7 @@ export type Ad = {
   id: string;
   advertiser: string;
   format: string;
-  /** Preview image on Google's ad archive; null for most video ads. */
+  /** Our proxied preview of the ad (app/api/preview); null for most video ads. */
   image: string | null;
   days: number | null;
   firstShown: string | null;
@@ -58,7 +58,19 @@ const RawAd = z.object({
   last_shown: z.number().nullish(),
 });
 
-// Scraped data is untrusted: only https links reach an href or src.
+// Ad blockers block Google's ad archive host, so previews are served from our
+// own domain through app/api/preview. Only archive images with a numeric id pass.
+const ARCHIVE =
+  /^https:\/\/tpc\.googlesyndication\.com\/archive\/simgad\/(\d{1,30})$/;
+export const archiveUrl = (id: string) =>
+  `https://tpc.googlesyndication.com/archive/simgad/${id}`;
+
+function previewUrl(value: unknown) {
+  const id = typeof value === "string" ? ARCHIVE.exec(value)?.[1] : undefined;
+  return id ? `/api/preview/${id}` : null;
+}
+
+// Scraped data is untrusted: only https links reach an href.
 function httpsUrl(value: unknown) {
   if (typeof value !== "string" || !URL.canParse(value)) return null;
   const url = new URL(value);
@@ -81,7 +93,7 @@ export function decodeAds(raw: unknown) {
         id: ad.data.ad_creative_id,
         advertiser: ad.data.advertiser ?? "Unknown advertiser",
         format: ad.data.format ?? "ad",
-        image: httpsUrl(ad.data.image),
+        image: previewUrl(ad.data.image),
         days: ad.data.total_days_shown ?? null,
         firstShown: isoFromSeconds(ad.data.first_shown),
         lastShown: isoFromSeconds(ad.data.last_shown),
