@@ -3,6 +3,7 @@
 // One plain fetch (Olostep only when the site refuses it), a few small follow-ups,
 // short timeouts, cached for a day per domain.
 import "server-only";
+import { createHash } from "node:crypto";
 import { Resolver } from "node:dns/promises";
 import { isIP } from "node:net";
 import { cacheLife } from "next/cache";
@@ -85,6 +86,7 @@ export async function fetchPublic(
   ms: number,
   accept: string,
   maxBytes: number,
+  userAgent = UA,
 ): Promise<{ url: string; type: string; body: Uint8Array } | null> {
   let current = url;
   const signal = AbortSignal.timeout(ms);
@@ -94,7 +96,7 @@ export async function fetchPublic(
       redirect: "manual",
       signal,
       headers: {
-        "User-Agent": UA,
+        "User-Agent": userAgent,
         Accept: accept,
         "Accept-Language": "en-US,en;q=0.9",
       },
@@ -349,11 +351,22 @@ function logoIn(window: string, base: string) {
       : null;
   const a = attrs(first[0]);
   const src =
-    a.src && !a.src.startsWith("data:")
-      ? a.src
-      : (a["data-src"] ?? a.srcset?.split(/\s+/)[0]);
+    largest(a.srcset) ??
+    (a.src && !a.src.startsWith("data:") ? a.src : a["data-src"]);
   if (!src || PROMO.test(`${src} ${a.alt ?? ""}`)) return null;
   return absolute(src, base);
+}
+
+/** The biggest candidate in a srcset ("a.png 1x, a@2x.png 2x" → a@2x.png). */
+function largest(srcset: string | undefined) {
+  let best: { url: string; n: number } | null = null;
+  for (const part of (srcset ?? "").split(/,\s+/)) {
+    const [url, size = "1x"] = part.trim().split(/\s+/);
+    const n = parseFloat(size) * (size.endsWith("w") ? 1 : 1000);
+    if (url && !url.startsWith("data:") && (!best || n > best.n))
+      best = { url, n };
+  }
+  return best?.url ?? null;
 }
 
 /** The header logo: in <header>/<nav> first (home link, then "logo"), then anywhere. */
@@ -373,6 +386,154 @@ function padded(logo: string) {
   const box = /viewBox\s*=\s*["']([^"']+)["']/i.exec(decodeURIComponent(logo));
   const [, , w = 0, h = 0] = (box?.[1] ?? "").split(/[\s,]+/).map(Number);
   return w > 0 && h / w > 1.6;
+}
+
+// The sleeve draws the logo ~550 CSS px wide, so a nav-sized PNG turns to mush.
+const SHARP_WIDTH = 600;
+
+/** Pixel width of a PNG, GIF, WebP or JPEG from its first bytes; null when unknown. */
+function imageWidth(b: Uint8Array) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const ascii = (at: number, n: number) =>
+    String.fromCharCode(...b.subarray(at, at + n));
+  if (b.length >= 24 && ascii(1, 3) === "PNG") return v.getUint32(16);
+  if (b.length >= 10 && ascii(0, 3) === "GIF") return v.getUint16(6, true);
+  if (b.length >= 30 && ascii(0, 4) === "RIFF" && ascii(8, 4) === "WEBP") {
+    const kind = ascii(12, 4);
+    if (kind === "VP8X") return 1 + (v.getUint32(24, true) & 0xffffff);
+    if (kind === "VP8L") return 1 + (v.getUint16(21, true) & 0x3fff);
+    if (kind === "VP8 ") return v.getUint16(26, true) & 0x3fff;
+  }
+  if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8)
+    for (let at = 2; at + 9 < b.length;) {
+      if (b[at] !== 0xff) return null;
+      const marker = b[at + 1] ?? 0;
+      if (
+        marker >= 0xc0 &&
+        marker <= 0xcf &&
+        ![0xc4, 0xc8, 0xcc].includes(marker)
+      )
+        return v.getUint16(at + 7);
+      at += 2 + v.getUint16(at + 2);
+    }
+  return null;
+}
+
+/** True when a raster logo is too small to stretch across the sleeve. */
+async function lowRes(url: string) {
+  if (url.startsWith("data:image/svg") || /\.svg(\?|$)/i.test(url))
+    return false;
+  try {
+    const head = await fetchPublic(url, 2500, "image/*", 65_536);
+    if (!head || /svg/i.test(head.type)) return false;
+    const width = imageWidth(head.body);
+    return width !== null && width < SHARP_WIDTH;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The header logo when it's sharp; else a vector mark (Simple Icons, then the
+ * site's own Safari mask-icon SVG); else whatever the header had.
+ */
+async function pickLogo(
+  scraped: string | null,
+  maskIcon: string | null,
+  domain: string,
+  name: string,
+) {
+  if (scraped && !padded(scraped) && !(await lowRes(scraped))) return scraped;
+  const [wiki, simple] = await Promise.all([
+    wikiLogo(domain),
+    simpleIcon(domain, name),
+  ]);
+  return wiki ?? simple ?? maskIcon ?? scraped;
+}
+
+/* ---------- Wikidata: the company's current logo, as an SVG on Wikimedia Commons ---------- */
+
+// Wikimedia asks API clients to name themselves rather than pose as a browser.
+const WIKI_UA = "OlostepWrapped/1.0 (brand logo lookup)";
+
+// Wikimedia rate-limits bursts, so only a few lookups talk to it at once.
+// After a refusal (429) or failure, leave it alone for a minute.
+let wikiActive = 0;
+let wikiPausedUntil = 0;
+const wikiWaiting: (() => void)[] = [];
+
+async function wikiJson<T>(params: Record<string, string>): Promise<T | null> {
+  if (Date.now() < wikiPausedUntil) return null;
+  if (wikiActive >= 4)
+    await new Promise<void>((resolve) => wikiWaiting.push(resolve));
+  else wikiActive++;
+  try {
+    const page = await fetchPublic(
+      `https://www.wikidata.org/w/api.php?${new URLSearchParams({ ...params, format: "json" })}`,
+      3000,
+      "application/json",
+      300_000,
+      WIKI_UA,
+    );
+    if (!page) throw new Error("wikidata refused");
+    return JSON.parse(new TextDecoder().decode(page.body)) as T;
+  } catch {
+    wikiPausedUntil = Date.now() + 60_000;
+    return null;
+  } finally {
+    const next = wikiWaiting.shift();
+    if (next) next();
+    else wikiActive--;
+  }
+}
+
+type Claim = {
+  rank: string;
+  mainsnak: { datavalue?: { value?: unknown } };
+  qualifiers?: Record<string, unknown>;
+};
+
+/**
+ * The current logo (P154) of the Wikidata item whose official website (P856) is
+ * this domain: the preferred one, never one with an end date (a retired logo).
+ */
+async function wikiLogo(domain: string) {
+  const host = bare(domain);
+  const sites = ["https://", "http://"]
+    .flatMap((p) => ["", "www."].map((w) => `${p}${w}${host}`))
+    .flatMap((u) => [`P856=${u}`, `P856=${u}/`])
+    .join("|");
+  const found = await wikiJson<{ query?: { search?: { title: string }[] } }>({
+    action: "query",
+    list: "search",
+    srsearch: `haswbstatement:${sites}`,
+    srlimit: "2",
+  });
+  for (const { title: id } of found?.query?.search ?? []) {
+    const got = await wikiJson<{ claims?: { P154?: Claim[] } }>({
+      action: "wbgetclaims",
+      entity: id,
+      property: "P154",
+    });
+    const logos = (got?.claims?.P154 ?? []).filter(
+      (c) =>
+        c.rank !== "deprecated" &&
+        !c.qualifiers?.P582 &&
+        typeof c.mainsnak.datavalue?.value === "string" &&
+        /\.svg$/i.test(c.mainsnak.datavalue.value),
+    );
+    const best = logos.find((c) => c.rank === "preferred") ?? logos[0];
+    const file = best?.mainsnak.datavalue?.value;
+    if (typeof file === "string") return commonsUrl(file);
+  }
+  return null;
+}
+
+/** Direct upload.wikimedia.org URL of a Commons file (its path is the name's MD5). */
+function commonsUrl(file: string) {
+  const name = file.replace(/ /g, "_");
+  const md5 = createHash("md5").update(name).digest("hex");
+  return `https://upload.wikimedia.org/wikipedia/commons/${md5[0]}/${md5.slice(0, 2)}/${encodeURIComponent(name)}`;
 }
 
 /* ---------- Simple Icons: clean SVG marks for ~3,500 well-known brands ---------- */
@@ -544,11 +705,14 @@ async function lookup(domain: string): Promise<Brand> {
 
   const icons: Icon[] = [];
   let manifestHref: string | null = null;
+  let maskIcon: string | null = null;
   for (const a of links) {
     const rel = (a.rel ?? "").toLowerCase();
     const href = absolute(a.href, base);
     if (!href) continue;
     if (rel === "manifest") manifestHref = href;
+    else if (rel.includes("mask-icon") && /\.svg(\?|$)/i.test(href))
+      maskIcon = href;
     else if (rel.includes("apple-touch-icon"))
       icons.push({ href, size: Math.max(180, iconSize(a.sizes, href)) });
     else if (rel.includes("icon") && !rel.includes("mask"))
@@ -560,9 +724,7 @@ async function lookup(domain: string): Promise<Brand> {
   const [manifest, colors, logo] = await Promise.all([
     readManifest(manifestHref),
     stylesheetColors(html, base),
-    scraped && !padded(scraped)
-      ? scraped
-      : simpleIcon(domain, name).then((mark) => mark ?? scraped),
+    pickLogo(scraped, maskIcon, domain, name),
   ]);
   for (const icon of manifest?.json.icons ?? []) {
     const href = absolute(icon.src, manifest?.base ?? base);
