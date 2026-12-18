@@ -28,9 +28,13 @@ The before-and-after site is the piece meant to travel. A founder can post the t
 
 See the [research pipeline proposal](PIPELINE.md) for the diagram and how agents use Google and Olostep to verify event participation.
 
+## Which companies qualify?
+
+The [proposed eligibility check](PIPELINE.md#company-eligibility) looks for public activity during the recap year across all industries. A score of 0–2 skips the company, 3–5 calls for targeted research and 6+ starts full research. A Wrapped needs at least **three distinct verified achievements**. A working domain alone tells us nothing about eligibility.
+
 ## Pipeline test data
 
-[datasets/companies.csv](datasets/companies.csv) contains 200 companies. Feed `domain` to the pipeline and use `company_name` to check which business it found. Each company has one `category` based on its main business. For example, Monzo falls under finance and Dexcom under health and care.
+[datasets/companies.csv](datasets/companies.csv) contains 200 companies. Feed `domain` to the pipeline and use `company_name` to check which business it found. Use `category` to compare results across industries. The 2026 screening starts with all 200 companies unreviewed. A `lead_url` gives reviewers a starting point for checking the match. See the [review instructions](PIPELINE.md#testing-the-screen) and [sample decisions](datasets/eligibility-cases.csv).
 
 ```mermaid
 pie showData

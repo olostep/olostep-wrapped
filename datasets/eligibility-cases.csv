@@ -1,0 +1,12 @@
+scenario,signals,score,screening,verified_achievements,decision
+Government website,,,excluded,,skip
+Confirmed dormant company,,,excluded,,skip
+No activity after completed search,,0,skip,,skip
+Exhibitor listing without proof of participation,,0,skip,,skip
+One confirmed trade show,events,2,skip,,skip
+Five posts about one launch,product,3,targeted,1,skip
+Three confirmed exhibitions and a new cheese,events|product,5,targeted,4,generate
+Launch and funding round only,product|growth,6,full,2,skip
+Launch plus two funding rounds,product|growth,6,full,3,generate
+Three partnerships and active founder account,partners|social,3,targeted,3,generate
+Search failed before evidence could be assessed,,,unreviewed,,pending

@@ -7,6 +7,10 @@ A founder enters a company domain. The orchestrator sends research agents out in
                             │
                      Discovery agent
                             │
+                     Eligibility screen ── Exclude or skip
+                            │
+                   Targeted or full research
+                            │
                    Research orchestrator ◄───────────┐
                             │                        │
     ┌────────┬────────┬─────┴──┬────────┬──────┐     │
@@ -19,10 +23,48 @@ A founder enters a company domain. The orchestrator sends research agents out in
                             │                        │
                        Gap analysis ── Follow-ups ──┘
                             │
-                       Fact checker
+                       Fact checker ── Fewer than 3 achievements? Stop
                             │
                       Wrapped writer
 ```
+
+## Company eligibility
+
+This is a proposed screen to test before enabling it in production. Start with startups, software, hardware, robotics, biotech and consumer brands when testing. Give manufacturers, farms, agencies and local businesses the same scoring rules. Industry, size and name recognition earn no points.
+
+During `resolve`, confirm the domain belongs to the intended business. Mark personal portfolios, directories, government sites and confirmed dormant, shell or holding companies as `excluded`. Record the reason. A quiet website alone cannot establish dormancy. A maker selling their own products can qualify.
+
+Before dispatching the full set of agents, check the company site and search for dated announcements and third-party mentions using the company name, aliases and recap year. Include organizer pages even if the company has no blog. Use the date of the activity in `job.year`. Keep the source, date and supporting excerpt with the job evidence.
+
+| Signal     | Public evidence                                  | Points |
+| ---------- | ------------------------------------------------ | -----: |
+| `product`  | Product launch or major update                   |      3 |
+| `growth`   | Funding, acquisition or expansion                |      3 |
+| `events`   | Confirmed conference or exhibition participation |      2 |
+| `partners` | Partnership or customer announcement             |      2 |
+| `hiring`   | Hiring or team growth                            |      2 |
+| `media`    | Award or independent media coverage              |      2 |
+| `social`   | Active company or founder account                |      1 |
+| `website`  | Significant website change                       |      1 |
+
+Score each signal once, up to 16 points. Five reposts of one launch earn three product points. An exhibitor list is a lead until participation is confirmed.
+
+| Score | Screening  | Next step                                                         |
+| ----- | ---------- | ----------------------------------------------------------------- |
+| 0–2   | `skip`     | Stop after a completed search.                                    |
+| 3–5   | `targeted` | Follow the strongest leads with the relevant agents, then verify. |
+| 6–16  | `full`     | Dispatch the full research team, then verify.                     |
+
+Both research paths require **three distinct verified achievements** before `write`. Count separate events individually even though the events signal scores once. A launch covered by three sources is still one achievement. An active account alone is not an achievement. If the company is excluded, scores too low or falls short at verification, return `insufficient-evidence` and explain why. Retry failed lookups and keep incomplete screens pending. Do not treat a failed search as zero activity.
+
+## Testing the screen
+
+Use [companies.csv](datasets/companies.csv) for the real cohort and [eligibility-cases.csv](datasets/eligibility-cases.csv) for synthetic examples with expected outcomes.
+
+1. Run discovery with only `domain` and `year`. Use `company_name` and optional `lead_url` afterward to check identity and missed sources. Verify the year on every linked page.
+2. Record matching `signals` separated by `|`, their summed `score` and the initial `screening` route. Leave the score blank for `unreviewed` or `excluded` rows. Zero means a completed screen found no signals.
+3. Keep the initial score for comparison. Fill `verified_achievements` only after verification. Change `decision` from `pending` to `generate` or `skip` and summarize the evidence or exclusion in `reason`.
+4. Compare generation rates by category. Manually review a sample of skips, especially companies with several events but only one signal type. Track missed stories and full searches that found too little before adjusting thresholds.
 
 ## Research agents
 
