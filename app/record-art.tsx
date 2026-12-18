@@ -6,8 +6,16 @@ import { type CSSProperties, type ReactNode, useState } from "react";
 
 import type { BrandTheme } from "./brand-theme";
 
-import Image from "next/image";
-import { RibbonArt } from "./wrapped-brand";
+// [sleeve, ink on the sleeve, accent]
+const PALETTES = [
+  ["#ff4f2e", "#f3ead8", "#121110"],
+  ["#d7ff3a", "#121110", "#3a5bff"],
+  ["#3a5bff", "#f3ead8", "#ff7ad9"],
+  ["#ff7ad9", "#121110", "#ffc52e"],
+  ["#ffc52e", "#121110", "#ff4f2e"],
+] as const;
+const PATTERNS = ["sun", "stripes", "dots", "rings"] as const;
+type Pattern = (typeof PATTERNS)[number];
 
 export function hash(value: string) {
   let h = 7;
@@ -15,12 +23,15 @@ export function hash(value: string) {
   return h;
 }
 
-export function artFor(theme: BrandTheme | null) {
-  return {
-    palette: theme
-      ? ([theme.sleeve, theme.ink, theme.accent] as const)
-      : (["#1369e6", "#ffffff", "#dcecff"] as const),
-  };
+export function artFor(domain: string, theme: BrandTheme | null) {
+  const h = hash(domain);
+  const pattern = PATTERNS[(h >>> 3) % PATTERNS.length] ?? "sun";
+  if (theme)
+    return {
+      palette: [theme.sleeve, theme.ink, theme.accent] as const,
+      pattern,
+    };
+  return { palette: PALETTES[h % PALETTES.length] ?? PALETTES[0], pattern };
 }
 
 /** A logo cut as a stencil in any colour, or the image itself when it has a background. */
@@ -90,46 +101,26 @@ export function Cover({
   theme: BrandTheme | null;
   className?: string;
 }) {
-  const [bg, ink] = artFor(theme).palette;
-  if (!theme)
-    return (
-      <div
-        className={`relative size-full overflow-hidden rounded-[5px] bg-brand font-display text-white [container-type:inline-size] ${className}`}
-      >
-        <div className="absolute inset-x-[6%] top-[6%] flex items-center justify-between gap-2">
-          {domain === "yourcompany.com" ? (
-            <Image
-              src="/olostep-wordmark-white.svg"
-              alt="Olostep"
-              width={341}
-              height={102}
-              className="w-[28%]"
-            />
-          ) : (
-            <span className="truncate text-[6cqw] tracking-tight">
-              {domain}
-            </span>
-          )}
-          <span className="shrink-0 font-tape text-[3cqw] tracking-widest">
-            33⅓ RPM
-          </span>
-        </div>
-        <div className="absolute top-[9%] -left-[6%] w-[112%] -rotate-[8deg] scale-y-[.83]">
-          <RibbonArt />
-        </div>
-        <div className="absolute inset-x-0 bottom-0 flex items-baseline justify-between border-t border-white/60 bg-brand px-[6%] pt-[4%] pb-[5%] text-[9.25cqw] leading-none tracking-[-.06em]">
-          <span>Greatest Hits</span>
-          <span>2026</span>
-        </div>
-      </div>
-    );
+  const { palette, pattern } = artFor(domain, theme);
+  const [bg, ink, accent] = palette;
   const title = theme?.brand.name ?? domain;
   return (
     <div
       className={`relative size-full overflow-hidden rounded-[6px] [container-type:inline-size] ${className}`}
       style={{ background: bg, color: ink }}
     >
-      <BrandArt theme={theme} domain={domain} />
+      {theme ? (
+        <BrandArt theme={theme} domain={domain} />
+      ) : (
+        <svg
+          viewBox="0 0 100 100"
+          className="absolute inset-x-0 top-0 h-[74%] w-full"
+          preserveAspectRatio="xMidYMid slice"
+          aria-hidden
+        >
+          <Art pattern={pattern} ink={ink} accent={accent} />
+        </svg>
+      )}
       <div className="absolute inset-x-[6%] top-[5%] flex items-start justify-between font-tape text-[3.4cqw] tracking-[0.18em] uppercase">
         <span className="rounded-sm px-1" style={{ background: bg }}>
           Greatest Hits
@@ -144,7 +135,7 @@ export function Cover({
         style={{ background: ink, color: bg }}
       >
         <p
-          className="line-clamp-2 min-w-0 font-display leading-[0.98] tracking-[-.05em]"
+          className="line-clamp-2 min-w-0 font-poster leading-[0.92] uppercase"
           style={{ fontSize: titleSize(title) }}
         >
           {title}
@@ -305,6 +296,91 @@ function ShareArt({ src, onError }: { src: string; onError: () => void }) {
   );
 }
 
+function Art({
+  pattern,
+  ink,
+  accent,
+}: {
+  pattern: Pattern;
+  ink: string;
+  accent: string;
+}) {
+  switch (pattern) {
+    case "sun":
+      return (
+        <g className="gh-bob">
+          {[46, 38, 30, 22, 14, 7].map((r, i) => (
+            <circle
+              key={r}
+              cx="62"
+              cy="56"
+              r={r}
+              fill={i % 2 ? accent : ink}
+              opacity={i % 2 ? 1 : 0.9}
+            />
+          ))}
+        </g>
+      );
+    case "stripes":
+      return (
+        <g transform="rotate(-28 50 50)">
+          <g className="gh-stripes">
+            {Array.from({ length: 14 }, (_, i) => (
+              <rect
+                key={i}
+                x="-60"
+                y={-40 + i * 14}
+                width="220"
+                height="6"
+                fill={i % 3 === 0 ? accent : ink}
+              />
+            ))}
+          </g>
+        </g>
+      );
+    case "dots":
+      return (
+        <g>
+          {Array.from({ length: 36 }, (_, i) => {
+            const x = 18 + (i % 6) * 13;
+            const y = 24 + Math.floor(i / 6) * 10;
+            return (
+              <circle
+                key={i}
+                cx={x}
+                cy={y}
+                r={1.5 + ((i * 7) % 5) * 0.9}
+                fill={i % 5 === 0 ? accent : ink}
+                className="gh-pulse"
+                style={{
+                  animationDelay: `${(i % 6) * 120 + Math.floor(i / 6) * 90}ms`,
+                }}
+              />
+            );
+          })}
+        </g>
+      );
+    case "rings":
+      return (
+        <g>
+          {[40, 32, 24, 16, 8].map((r, i) => (
+            <circle
+              key={r}
+              cx="58"
+              cy="48"
+              r={r}
+              fill="none"
+              stroke={i % 2 ? accent : ink}
+              strokeWidth="4.5"
+              strokeDasharray={i % 2 ? "6 4" : "40 8"}
+              className={i % 2 ? "gh-spin-svg" : "gh-spin-svg-rev"}
+            />
+          ))}
+        </g>
+      );
+  }
+}
+
 /** The disc's centre label: brand colour, the icon, the name running round the edge. */
 export function Label({
   domain,
@@ -315,12 +391,10 @@ export function Label({
   theme: BrandTheme | null;
   id: string;
 }) {
-  const { palette } = artFor(theme);
-  const [sleeve, ink] = palette;
-  const fill = sleeve;
-  const name = (
-    theme?.brand.name ?? (domain === "yourcompany.com" ? "Olostep" : domain)
-  ).toUpperCase();
+  const { palette } = artFor(domain, theme);
+  const [sleeve, ink, accent] = palette;
+  const fill = theme ? sleeve : accent === "#121110" ? sleeve : accent;
+  const name = (theme?.brand.name ?? domain).toUpperCase();
   const text = `${name} • GREATEST HITS • 2026 • SIDE A • ${theme ? `${theme.bpm} BPM` : "33⅓ RPM"} • `;
   return (
     <div
@@ -350,7 +424,7 @@ export function Label({
         <text
           fontSize="8.5"
           letterSpacing="1"
-          fill={ink}
+          fill={theme ? ink : "#121110"}
           style={{ fontFamily: "var(--font-dmmono)" }}
         >
           <textPath

@@ -151,7 +151,8 @@ type Sample = {
   size: number;
 };
 
-function sample(src: string | null, ms = 2500): Promise<Sample> {
+// Longer than the server's 5 s image timeout, so a slow logo isn't dropped.
+function sample(src: string | null, ms = 8000): Promise<Sample> {
   const empty = { colors: [], transparent: true, ok: false, size: 0 };
   if (!src) return Promise.resolve(empty);
   return new Promise((resolve) => {
@@ -350,15 +351,18 @@ export function loadTheme(domain: string) {
   let pending = cache.get(domain);
   if (!pending) {
     pending = (async () => {
-      const res = await fetch(
-        `/api/brand?domain=${encodeURIComponent(domain)}`,
-      );
+      const url = `/api/brand?domain=${encodeURIComponent(domain)}`;
+      let res = await fetch(url).catch(() => null);
+      if (!res?.ok) res = await fetch(url); // one retry
       if (!res.ok) return null;
       const brand = (await res.json()) as Brand;
       const [icon, logo] = await Promise.all([
         sample(proxied(brand.icon)),
         sample(proxied(brand.logo)),
       ]);
+      // A theme built without its images isn't kept: the next lookup retries.
+      if ((brand.icon && !icon.ok) || (brand.logo && !logo.ok))
+        cache.delete(domain);
       const theme = themeFor(brand, icon, logo);
       // Warm the cache so the intro and the cover never wait on these.
       if (theme.image) new window.Image().src = theme.image;

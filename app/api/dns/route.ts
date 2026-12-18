@@ -18,7 +18,10 @@ export async function GET(request: NextRequest): Promise<Response> {
   try {
     const addresses = await resolver.resolve4(domain);
     return Response.json({ ok: addresses.length > 0 } satisfies DnsResult, {
-      headers: { "Cache-Control": "public, max-age=300" },
+      // Only cache a yes: a slow resolver must not stick as "not found".
+      headers: addresses.length
+        ? { "Cache-Control": "public, max-age=300" }
+        : {},
     });
   } catch {
     // No such domain, no A record, or a timeout: all mean "not live".

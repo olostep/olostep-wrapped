@@ -757,6 +757,9 @@ async function lookup(domain: string): Promise<Brand> {
 
 export async function getBrand(domain: string): Promise<Brand> {
   "use cache";
-  cacheLife("days");
-  return slot(() => lookup(domain));
+  const brand = await slot(() => lookup(domain));
+  // A slow site yields a partial brand: don't keep that one for days.
+  if (brand.logo && brand.colors.length) cacheLife("days");
+  else cacheLife("minutes");
+  return brand;
 }

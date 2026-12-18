@@ -109,7 +109,7 @@ function RecordPlayer({
   const at = Math.min(index, tracks.length - 1);
   const track = tracks[at] ?? tracks[0]!;
   const layout = layoutOf(track);
-  const { palette } = artFor(theme);
+  const { palette } = artFor(domain, theme);
   const [sleeve, ink, accent] = palette;
 
   // The scene we're leaving stays underneath, untouched, while the new one

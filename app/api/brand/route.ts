@@ -13,7 +13,7 @@ export async function GET(request: NextRequest): Promise<Response> {
   try {
     const brand = await getBrand(domain);
     return Response.json(brand, {
-      headers: { "Cache-Control": "public, max-age=3600" },
+      headers: { "Cache-Control": "public, max-age=300" },
     });
   } catch {
     return Response.json({ error: "No brand" }, { status: 502 });
