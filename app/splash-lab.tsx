@@ -44,6 +44,13 @@ const SPLASHES: Splash[] = [
     tech: "WebGL shader · GSAP SplitText",
     Scene: dynamic(() => import("./splashes/silk")),
   },
+  {
+    id: "scat",
+    name: "Scat",
+    feel: "Type only: a giant 2026 drops in on a swing beat, bobs, and glides into the tagline under your domain.",
+    tech: "GSAP SplitText",
+    Scene: dynamic(() => import("./splashes/scat")),
+  },
 ];
 
 function subscribeToMotion(notify: () => void) {
