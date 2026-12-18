@@ -13,10 +13,6 @@ export const roles = {
     "Beat reporter for the team. Count hires only after they join.",
     "team hires leadership new office expansion hiring LinkedIn",
   ],
-  social: [
-    "Community regular. Follow founder and employee posts back to concrete milestones.",
-    "founder posts launches community milestones site:x.com OR site:linkedin.com",
-  ],
   events: [
     "Skeptical stage manager. Confirm actual participation and role from recaps, never an agenda alone.",
     "conference speaker exhibitor demo day recap recording",
@@ -31,14 +27,7 @@ export const roles = {
   ],
 } as const;
 
-const specialists = z.enum([
-  "product",
-  "people",
-  "social",
-  "events",
-  "media",
-  "history",
-]);
+const specialists = z.enum(["product", "people", "events", "media", "history"]);
 export const weights = {
   product: 3,
   growth: 3,
@@ -46,7 +35,6 @@ export const weights = {
   partners: 2,
   hiring: 2,
   media: 2,
-  social: 1,
   website: 1,
 };
 const schema = z.object({
@@ -62,7 +50,6 @@ const schema = z.object({
         "partners",
         "hiring",
         "media",
-        "social",
         "website",
       ]),
       claim: z.string(),
@@ -148,7 +135,7 @@ async function retrieve(
 ) {
   const { domain, company, year } = job;
   if (agent === "discovery") {
-    const [home, official, external] = await Promise.all([
+    const [home, official, external, posts] = await Promise.all([
       capture(`https://${domain}/`, signal),
       search(
         `site:${domain} ${year} releases launches changelog announcements`,
@@ -158,8 +145,12 @@ async function retrieve(
         `"${domain}" ${year} news funding team events conferences partnerships awards`,
         signal,
       ),
+      search(
+        `"${domain}" ${year} (site:x.com OR site:linkedin.com) announcements`,
+        signal,
+      ).catch(() => []),
     ]);
-    return [home, ...official, ...external];
+    return [home, ...official, ...external, ...posts];
   }
   if (agent === "history" && !task.parentTaskId) {
     const snapshots = await Promise.allSettled(
@@ -180,6 +171,17 @@ async function retrieve(
   return search(
     `"${company}" ${domain} ${year} ${task.parentTaskId ? task.question : roles[agent][1]}`,
     signal,
+  );
+}
+
+export function sharedFindings(job: State) {
+  return Object.entries(job.reports).flatMap(([taskId, report]) =>
+    report.evidence.map(({ claim, eventDate, sourceUrl }) => ({
+      taskId,
+      claim,
+      eventDate,
+      sourceUrl,
+    })),
   );
 }
 
@@ -216,11 +218,14 @@ export async function research(job: State, task: Work, signal: AbortSignal) {
   const { value, tokens } = await generate(
     schema,
     `${role}
-  Return company name and up to 8 distinct, dated findings for this business and year only. Use zero-based source index and an exact contiguous quote (12-650 characters) supporting each claim and event date (YYYY-MM-DD, not publication date). Confidence 0 to 1. No planned events. Signals: product launch or major update, growth/funding/expansion, confirmed events, partners or customers, hiring, awards/independent media, active social account, major website change. Leave exclusion empty unless screening. Suggest at most two precise search queries for unresolved promising leads (names, aliases, founder, event or location), otherwise [].`,
+  Use sharedFindings only as unverified leads. Look for new facts or independent corroboration in your own indexed sources. Treat social posts as sources only. Never report account activity or engagement. Route unresolved leads to the specialist best placed to investigate.
+  Return company name and up to 8 distinct, dated findings for this business and year only. Use zero-based source index and an exact contiguous quote (12-650 characters) supporting each claim and event date (YYYY-MM-DD, not publication date). Confidence 0 to 1. No planned events. Signals: product launch or major update, growth/funding/expansion, confirmed events, partners or customers, hiring, awards/independent media, major website change. Leave exclusion empty unless screening. Suggest at most two precise search queries for unresolved promising leads (names, aliases, founder, event or location), otherwise [].`,
     {
       domain: job.domain,
       company: job.company,
       year: job.year,
+      question: task.question,
+      sharedFindings: sharedFindings(job),
       sources: sources.map(({ url, text }, index) => ({ index, url, text })),
     },
     signal,

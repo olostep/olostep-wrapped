@@ -13,11 +13,11 @@ A founder enters a company domain. The Postgres worker sends research agents out
                             │
                    Research orchestrator ◄───────────┐
                             │                        │
-    ┌────────┬────────┬─────┴──┬────────┬──────┐     │
-    ▼        ▼        ▼        ▼        ▼      ▼     │
- Product   People   Social   Events   Media  History │
-    │        │        │        │        │      │     │
-    └────────┴────────┴─────┬──┴────────┴──────┘     │
+    ┌───────────┬───────────┼───────────┬──────────┐ │
+    ▼           ▼           ▼           ▼          ▼ │
+ Product      People      Events      Media    History
+    │           │           │           │          │ │
+    └───────────┴───────────┼───────────┴──────────┘ │
                             ▼                        │
                       Evidence store                 │
                             │                        │
@@ -44,16 +44,15 @@ Before dispatching the full set of agents, check the company site and search for
 | `partners` | Partnership or customer announcement             |      2 |
 | `hiring`   | Hiring or team growth                            |      2 |
 | `media`    | Award or independent media coverage              |      2 |
-| `social`   | Active company or founder account                |      1 |
 | `website`  | Significant website change                       |      1 |
 
-Score each signal once, up to 16 points. Five reposts of one launch earn three product points. An exhibitor list is a lead until participation is confirmed.
+Score each signal once, up to 15 points. Five reposts of one launch earn three product points. An exhibitor list is a lead until participation is confirmed.
 
 | Score | Screening  | Next step                                                         |
 | ----- | ---------- | ----------------------------------------------------------------- |
 | 0–2   | `skip`     | Stop after a completed search.                                    |
 | 3–5   | `targeted` | Follow the strongest leads with the relevant agents, then verify. |
-| 6–16  | `full`     | Dispatch the full research team, then verify.                     |
+| 6–15  | `full`     | Dispatch the full research team, then verify.                     |
 
 Both research paths require **three distinct verified achievements** before `write`. Count separate events individually even though the events signal scores once. A launch covered by three sources is still one achievement. An active account alone is not an achievement. If the company is excluded, scores too low or falls short at verification, return `insufficient-evidence` and explain why. Retry failed lookups and keep incomplete screens pending. Do not treat a failed search as zero activity.
 
@@ -73,12 +72,13 @@ Use [companies.csv](datasets/companies.csv) for the real cohort and [eligibility
 | Discovery | Company website, aliases, founders and official accounts            |
 | Product   | Changelogs, docs, GitHub releases, Product Hunt and blogs           |
 | People    | Team pages, LinkedIn and hiring announcements                       |
-| Social    | Founder and employee posts on X and LinkedIn                        |
 | Events    | Olostep searches for conferences, meetups, hackathons and demo days |
 | Media     | Olostep searches for news, interviews, podcasts and event recaps    |
 | History   | Wayback Machine screenshots from the start and end of the year      |
 
 ## How agents follow leads
+
+Discovery also searches X and LinkedIn for evidence of milestones. Each researcher receives claims, dates and links from completed reports in the same job. Parallel tasks do not wait for peers. Up to two follow-ups see all first-round reports and prioritize specialist leads over discovery leads. Each task must ground its own claims in retrieved sources.
 
 Suppose a founder posts “Great week in Berlin!” The orchestrator sends two agents to [search through Olostep](https://docs.olostep.com/features/search.md).
 

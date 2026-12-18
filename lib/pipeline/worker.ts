@@ -18,7 +18,6 @@ const bySignal: Record<string, Specialist> = {
   growth: "media",
   events: "events",
   hiring: "people",
-  social: "social",
   media: "media",
   partners: "media",
   website: "history",
@@ -62,9 +61,18 @@ export function advance(
   if (job.stage === "dispatch") {
     const next: Work[] = [];
     const seen = new Set<string>();
-    for (const [parentTaskId, report] of Object.entries(job.reports)) {
+    // Give specialist handoffs priority over discovery's initial guesses.
+    const reports = Object.entries(job.reports).sort(
+      ([a], [b]) => Number(a === "discovery") - Number(b === "discovery"),
+    );
+    for (const [parentTaskId, report] of reports) {
       for (const { agent, query } of report.leads) {
-        if (seen.has(query.toLowerCase()) || agent === "discovery") continue;
+        if (
+          seen.has(query.toLowerCase()) ||
+          agent === "discovery" ||
+          !Object.hasOwn(roles, agent)
+        )
+          continue;
         seen.add(query.toLowerCase());
         next.push({
           id: "follow-" + next.length,

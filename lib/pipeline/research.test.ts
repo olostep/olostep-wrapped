@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { ground } from "./research";
+import { ground, sharedFindings } from "./research";
 import type { State, Work } from "./store";
 
 const job: State = {
@@ -115,12 +115,44 @@ test("the final sibling dispatches one follow-up round even past a legacy deadli
     20,
   );
   const siblings = advance(state, task, true, result);
-  expect(siblings).toHaveLength(6);
+  expect(siblings.map((t) => t.agent)).toEqual([
+    "product",
+    "people",
+    "events",
+    "media",
+    "history",
+  ]);
+  expect(sharedFindings(state)[0]).toEqual({
+    taskId: "discovery",
+    claim: finding.claim,
+    eventDate: finding.eventDate,
+    sourceUrl: pages[0]!.url,
+  });
+  const peer = ground(
+    state,
+    siblings[0]!,
+    pages,
+    {
+      company: job.company,
+      exclusion: "",
+      leads: [{ agent: "people", query: "launch team" }],
+      findings: [finding],
+    },
+    10,
+  );
   for (const sibling of siblings.slice(0, -1))
-    expect(advance(state, sibling, false, result)).toEqual([]);
-  const next = advance(state, siblings[5]!, true, result);
-  expect(next).toHaveLength(1);
-  expect(next[0]?.parentTaskId).toBe("discovery");
+    expect(
+      advance(state, sibling, false, sibling.id === "product" ? peer : result),
+    ).toEqual([]);
+  const next = advance(state, siblings[4]!, true, result);
+  expect(next).toHaveLength(2);
+  expect(next[0]).toMatchObject({
+    parentTaskId: "product",
+    agent: "people",
+    question: "launch team",
+  });
+  expect(sharedFindings(state).some((f) => f.taskId === "product")).toBe(true);
+  expect(advance(state, next[1]!, false, result)).toEqual([]);
   expect(advance(state, next[0]!, true, result)[0]?.agent).toBe("editor");
 });
 test("reject hallucinated references, unsupported headline figures and repeated events", () => {

@@ -120,7 +120,7 @@ TypeScript runs with `strict` plus `noUncheckedIndexedAccess` (array and record 
 
 Team Postgres stores each recap in `wrapped_jobs.state` (JSONB with screening, agent reports, evidence and cards). `wrapped_tasks` is the queue. Workers lease tasks with `SKIP LOCKED`, release the database connection during research and commit each report and its next tasks together. A replacement worker can reclaim a lease after 140 seconds. Jobs have no overall time limit. Each agent attempt has a two-minute timeout.
 
-Discovery and six independent researchers use Olostep search with inline Markdown and OpenRouter structured extraction (`OPENROUTER_API_KEY`, default `OPENROUTER_MODEL=openai/gpt-4.1-mini`). Agents get bounded excerpts, never each other's full pages. Only verbatim quotes with valid in-year dates and retrieved source URLs reach review. History requests Wayback captures near January and December and stores hosted screenshot references when available.
+Discovery and five researchers use Olostep search with inline Markdown and OpenRouter structured extraction (`OPENROUTER_API_KEY`, default `OPENROUTER_MODEL=openai/gpt-4.1-mini`). Each task sees dated claims and source links from reports already saved for that job. Follow-ups see the entire first round. Social posts can support milestones but earn no points on their own. Only verbatim quotes with valid in-year dates and retrieved source URLs reach review. History requests Wayback captures near January and December and stores hosted screenshot references when available.
 
 ### Run a job locally
 
@@ -137,4 +137,4 @@ The CLI prints a job ID and progress to stderr, then the stored JSON to stdout. 
 - `POST /api/jobs` with JSON `{"domain":"example.com","year":2026}` returns HTTP 202 and `{id}`. Year defaults to the current UTC year.
 - Poll `GET /api/jobs?id=<id>` every few seconds until `result` is set. Inspect `tasks`, `screening`, `reports` and `cards`. Match card evidence IDs to report evidence for quotes and source URLs.
 
-A full run uses discovery, six parallel specialists, up to two follow-ups and one combined fact-check and writing call. `remainingCredits` counts internal task slots, not the provider bill. Reports include model token usage when available. Model verification can miss context, so check the sources before publishing. Screenshot links are hosted by Olostep and may expire.
+A full run uses discovery, five parallel specialists, up to two follow-ups and one combined fact-check and writing call. `remainingCredits` counts internal task slots, not the provider bill. Reports include model token usage when available. Model verification can miss context, so check the sources before publishing. Screenshot links are hosted by Olostep and may expire.
