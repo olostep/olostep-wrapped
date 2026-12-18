@@ -296,7 +296,8 @@ a:focus-visible {
   background-color: #f4fcf8;
   animation: dns-hum 3.2s ease-in-out infinite;
 }
-.domain-box[data-dns="ok"]::after {
+.domain-box[data-dns="ok"]::after,
+.gh-box[data-dns="ok"]::after {
   content: "";
   position: absolute;
   inset: -1px;
@@ -337,9 +338,21 @@ a:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .domain-box[data-dns="ok"],
-  .domain-box[data-dns="ok"]::after {
+  .domain-box[data-dns="ok"]::after,
+  .gh-box[data-dns="ok"],
+  .gh-box[data-dns="ok"]::after {
     animation: none;
   }
+}
+
+/* Greatest Hits' search box (app/greatest-hits.tsx): the same live-domain signals. */
+@media (prefers-reduced-motion: no-preference) {
+  .gh-box[data-dns="ok"] {
+    animation: dns-hum 3.2s ease-in-out infinite;
+  }
+}
+.gh-box[data-dns="fail"] {
+  background-color: #ffe1db;
 }
 
 /* ---------- Experiment: Greatest Hits (app/greatest-hits.tsx) ---------- */

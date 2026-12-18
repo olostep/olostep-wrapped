@@ -320,7 +320,22 @@ function Landing({
                 Company domain
               </label>
               <div className="flex items-stretch gap-3">
-                <div className="relative flex min-w-0 flex-1 items-center rounded-2xl bg-cream px-5 text-wax shadow-[6px_6px_0_0_var(--color-tomato)] transition-shadow focus-within:shadow-[6px_6px_0_0_var(--color-acid)]">
+                <div
+                  className="gh-box relative flex min-w-0 flex-1 items-center gap-3 rounded-2xl bg-cream px-5 text-wax shadow-[6px_6px_0_0_var(--color-tomato)] transition-shadow focus-within:shadow-[6px_6px_0_0_var(--color-acid)]"
+                  data-dns={dnsState}
+                >
+                  <svg
+                    aria-hidden
+                    viewBox="0 0 24 24"
+                    className="size-5 shrink-0 text-wax/40 max-sm:hidden"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <ellipse cx="12" cy="12" rx="4.5" ry="10" />
+                    <path d="M2 12h20" />
+                  </svg>
                   <input
                     id="gh-domain"
                     value={raw}
@@ -397,8 +412,22 @@ function Landing({
                         : `Pulling ${preview} from the crate`}
                       <span className="gh-dots" />
                     </span>
-                  ))}
+                  )) || (
+                    <span className="text-cream/50">
+                      Free to use. No sign-up required.
+                    </span>
+                  )}
               </p>
+              <p className="sr-only" aria-live="polite">
+                {dnsState === "ok" ? `${preview} found` : ""}
+              </p>
+              {theme?.image && (
+                <SharePreview
+                  key={theme.image}
+                  src={theme.image}
+                  domain={theme.brand.domain}
+                />
+              )}
             </form>
           </div>
 
@@ -425,6 +454,26 @@ function Landing({
         </div>
       </footer>
     </>
+  );
+}
+
+/** The site's own share card (og:image, via /api/brand): an asset to build with. */
+function SharePreview({ src, domain }: { src: string; domain: string }) {
+  const [broken, setBroken] = useState(false);
+  if (broken) return null;
+  return (
+    <figure className="gh-fade mt-5 max-w-[20rem]">
+      {/* eslint-disable-next-line @next/next/no-img-element -- remote share card */}
+      <img
+        src={src}
+        alt={`Share preview of ${domain}`}
+        onError={() => setBroken(true)}
+        className="w-full rounded-xl border border-cream/15"
+      />
+      <figcaption className="mt-2 font-tape text-xs tracking-wide wrap-anywhere text-cream/50">
+        Share preview · {domain}
+      </figcaption>
+    </figure>
   );
 }
 
