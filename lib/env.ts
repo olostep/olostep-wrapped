@@ -11,6 +11,7 @@ import { z } from "zod";
 const EnvSchema = z.object({
   OLOSTEP_API_KEY: z.string().min(1),
   OPENROUTER_API_KEY: z.string().default(""),
+  PIPELINE_API_TOKEN: z.string().default(""),
   OPENROUTER_MODEL: z.string().default("openai/gpt-4.1-mini"),
   // Postgres (see AGENTS.md). Required only by the research pipeline.
   DATABASE_URL: z.string().default(""),

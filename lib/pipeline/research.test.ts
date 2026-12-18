@@ -65,3 +65,83 @@ test("ground claims on retrieved pages and count each signal once", () => {
   expect(report.evidence).toHaveLength(2);
   expect(report.evidence[0]?.verificationStatus).toBe("unverified");
 });
+
+import { advance } from "./worker";
+import { selectCards } from "./editor";
+import { input } from "./store";
+
+test("reject nonpublic domain formats and credentials", () => {
+  for (const domain of [
+    "127.0.0.1",
+    "localhost",
+    "[::1]",
+    "user@example.com",
+    "example.com:8080",
+  ])
+    expect(input.safeParse({ domain }).success).toBe(false);
+});
+test("distinguish research failure from a completed quiet screen", () => {
+  const failed = structuredClone(job);
+  advance(failed, task, true);
+  expect(failed.result).toBe("failed");
+  const quiet = structuredClone(job);
+  advance(
+    quiet,
+    task,
+    true,
+    ground(
+      job,
+      task,
+      pages,
+      { company: job.company, exclusion: "", leads: [], findings: [] },
+      0,
+    ),
+  );
+  expect(quiet.result).toBe("insufficient-evidence");
+});
+test("only the final sibling dispatches one follow-up round", () => {
+  const state = structuredClone(job);
+  state.deadline = new Date(Date.now() + 600000).toISOString();
+  const result = ground(
+    state,
+    task,
+    pages,
+    {
+      company: job.company,
+      exclusion: "",
+      leads: [{ agent: "events", query: "demo day" }],
+      findings: [finding, { ...finding, signal: "growth" }],
+    },
+    20,
+  );
+  const siblings = advance(state, task, true, result);
+  expect(siblings).toHaveLength(6);
+  for (const sibling of siblings.slice(0, -1))
+    expect(advance(state, sibling, false, result)).toEqual([]);
+  const next = advance(state, siblings[5]!, true, result);
+  expect(next).toHaveLength(1);
+  expect(next[0]?.parentTaskId).toBe("discovery");
+  expect(advance(state, next[0]!, true, result)[0]?.agent).toBe("editor");
+});
+test("reject hallucinated references, unsupported headline figures and repeated events", () => {
+  const { report } = ground(
+    job,
+    task,
+    pages,
+    { company: job.company, exclusion: "", leads: [], findings: [finding] },
+    5,
+  );
+  const card = {
+    headline: "Launch",
+    copy: "You shipped.",
+    evidenceIds: ["discovery-0"],
+  };
+  expect(
+    selectCards(job, report.evidence, [
+      { ...card, evidenceIds: ["invented"] },
+      { ...card, headline: "Raised 999 million" },
+      card,
+      card,
+    ]),
+  ).toEqual([{ ...card, jobId: job.id }]);
+});

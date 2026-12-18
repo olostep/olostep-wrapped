@@ -29,7 +29,8 @@ export const roles = {
     "Archivist. Compare archived homepage wording. Never infer a launch date from a capture date.",
     "website redesign relaunch",
   ],
-};
+} as const;
+
 const specialists = z.enum([
   "product",
   "people",

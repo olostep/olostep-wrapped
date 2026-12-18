@@ -45,6 +45,7 @@ export type State = Job & {
     route: "excluded" | "skip" | "targeted" | "full";
   };
   reason?: string;
+  failedTasks?: string[];
   reports: Record<string, Report>;
   cards: Card[];
 };
@@ -133,11 +134,11 @@ export async function readJob(id: string) {
 }
 
 // No connection or transaction stays open while a provider is responding.
-export async function claim(limit: number) {
+export async function claim(limit: number, jobId?: string) {
   const sql = db();
   return sql<Lease[]>`with ready as (
     select t.job_id,t.id from wrapped_tasks t join wrapped_jobs j on j.id=t.job_id
-    where t.status in ('queued','running') and t.available<=now() and not j.finished and j.deadline>now()
+    where ${jobId ? sql`t.job_id=${jobId}` : sql`true`} and t.status in ('queued','running') and t.available<=now() and not j.finished and j.deadline>now()
     order by t.available limit ${limit} for update of t skip locked
   ) update wrapped_tasks t set status='running',lease=gen_random_uuid(),
       available=now()+interval '140 seconds',attempts=t.attempts+1
@@ -172,8 +173,14 @@ export async function finish(
     const pending =
       await tx`select 1 from wrapped_tasks where job_id=${work.job.id} and status in ('queued','running') limit 1`;
     const state = row.state;
+    if (failed) (state.failedTasks ??= []).push(work.task.id);
     const next = advance(state, !pending.length);
     await enqueue(tx, state.id, next);
     await tx`update wrapped_jobs set state=${tx.json(state)},finished=${state.result !== null} where id=${state.id}`;
   });
+}
+
+export async function closeStore() {
+  await globals.wrappedSql?.end();
+  delete globals.wrappedSql;
 }
