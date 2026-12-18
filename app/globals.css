@@ -405,3 +405,247 @@ a:focus-visible {
     animation-duration: 0.01s;
   }
 }
+
+/* ---------- Experiment: Greatest Hits (app/greatest-hits.tsx) ---------- */
+@theme inline {
+  --color-wax: #0d0c0b;
+  --color-cream: #f3ead8;
+  --color-tomato: #ff4f2e;
+  --color-acid: #d7ff3a;
+  --color-cobalt: #3a5bff;
+  --color-sun: #ffc52e;
+  --font-poster: var(--font-anton), Impact, sans-serif;
+  --font-grotesk: var(--font-schibsted), Arial, sans-serif;
+  --font-tape: var(--font-dmmono), ui-monospace, monospace;
+}
+.gh-grain::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.06;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+.gh-outline {
+  -webkit-text-stroke: 2px var(--color-cream);
+}
+.gh-record {
+  background:
+    radial-gradient(
+      circle,
+      transparent 31%,
+      #0a0a0a 31.5%,
+      #0a0a0a 33%,
+      transparent 33.5%
+    ),
+    repeating-radial-gradient(circle, #141312 0 1px, #1d1c1a 1.5px 3px);
+}
+.gh-arm {
+  transform: rotate(0deg);
+  transition: transform 1s cubic-bezier(0.5, 0, 0.2, 1.3);
+}
+.gh-arm-down {
+  transform: rotate(24deg);
+}
+.gh-meter {
+  height: 60%;
+}
+.gh-progress {
+  width: 100%;
+}
+.gh-dots::after {
+  content: "…";
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gh-drop {
+    animation: gh-drop 0.9s cubic-bezier(0.2, 1.1, 0.3, 1) both;
+  }
+  @keyframes gh-drop {
+    from {
+      transform: translateY(105%) rotate(4deg);
+    }
+  }
+  .gh-fade {
+    animation: gh-fade 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  @keyframes gh-fade {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+  }
+  .gh-record {
+    animation: gh-spin 4.5s linear infinite;
+  }
+  .gh-playing .gh-record {
+    animation-duration: 1.8s;
+  }
+  .gh-record-in {
+    animation: gh-record-in 1.4s cubic-bezier(0.3, 0.9, 0.3, 1) 0.4s both;
+  }
+  @keyframes gh-record-in {
+    from {
+      transform: translateX(-38%) rotate(-90deg);
+    }
+  }
+  .gh-sleeve-in {
+    animation: gh-sleeve-in 1s cubic-bezier(0.2, 1.1, 0.3, 1) both;
+  }
+  @keyframes gh-sleeve-in {
+    from {
+      opacity: 0;
+      transform: translateY(40px) rotate(-6deg) scale(0.92);
+    }
+  }
+  @keyframes gh-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .gh-spin-slow {
+    animation: gh-spin 9s linear infinite;
+  }
+  .gh-spin-slower {
+    animation: gh-spin 40s linear infinite;
+  }
+  .gh-spin-svg,
+  .gh-spin-svg-rev {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: gh-spin 14s linear infinite;
+  }
+  .gh-spin-svg-rev {
+    animation-direction: reverse;
+    animation-duration: 20s;
+  }
+  .gh-bob {
+    animation: gh-bob 6s ease-in-out infinite;
+  }
+  @keyframes gh-bob {
+    50% {
+      transform: translateY(-5px);
+    }
+  }
+  .gh-stripes {
+    animation: gh-stripes 5s linear infinite;
+  }
+  @keyframes gh-stripes {
+    to {
+      transform: translateY(42px);
+    }
+  }
+  .gh-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: gh-pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes gh-pulse {
+    50% {
+      transform: scale(0.45);
+    }
+  }
+  .gh-wobble {
+    animation: gh-wobble 3.2s ease-in-out infinite;
+  }
+  @keyframes gh-wobble {
+    0%,
+    100% {
+      transform: rotate(var(--r, 0deg)) scale(1);
+    }
+    50% {
+      transform: rotate(calc(var(--r, 0deg) - 10deg)) scale(1.06);
+    }
+  }
+  .gh-blink {
+    animation: gh-blink 1.1s steps(2, jump-none) infinite;
+  }
+  @keyframes gh-blink {
+    50% {
+      opacity: 0.2;
+    }
+  }
+  .gh-marquee {
+    animation: gh-marquee 30s linear infinite;
+  }
+  @keyframes gh-marquee {
+    to {
+      transform: translateX(-33.333%);
+    }
+  }
+  .gh-eq {
+    height: 100%;
+    transform-origin: bottom;
+    animation: gh-eq 0.8s ease-in-out infinite alternate;
+  }
+  @keyframes gh-eq {
+    0% {
+      transform: scaleY(0.2);
+    }
+    100% {
+      transform: scaleY(1);
+    }
+  }
+  .gh-meter {
+    animation: gh-meter 0.9s ease-in-out infinite alternate;
+  }
+  @keyframes gh-meter {
+    0% {
+      height: 15%;
+    }
+    40% {
+      height: 70%;
+    }
+    70% {
+      height: 40%;
+    }
+    100% {
+      height: 90%;
+    }
+  }
+  .gh-progress {
+    transform-origin: left;
+    animation: gh-progress 2.6s linear both;
+  }
+  @keyframes gh-progress {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  .gh-dots::after {
+    display: inline-block;
+    width: 1.2em;
+    text-align: left;
+    animation: gh-dots 1.4s steps(4) infinite;
+    content: "";
+  }
+  @keyframes gh-dots {
+    0% {
+      content: "";
+    }
+    25% {
+      content: ".";
+    }
+    50% {
+      content: "..";
+    }
+    75% {
+      content: "...";
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-eq {
+    height: 60%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gh-nudge {
+    animation: gh-nudge 1.6s ease-in-out infinite;
+  }
+  @keyframes gh-nudge {
+    50% {
+      transform: rotate(-120deg);
+    }
+  }
+}

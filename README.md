@@ -12,7 +12,9 @@ The post should read like something a founder would actually write: "hey, we've 
 
 ## Concept switcher
 
-The dark Experiments bar at the very top switches concepts and shows the live commit's hash and author. Open pages check `/api/version` every 10 s and reload when a new commit is live. It sits above the site and isn't part of either experience. **Ad Transparency** takes a domain and shows its ads from Google's Ads Transparency Center (Search, YouTube, Maps, Play, Shopping; US region; the latest 100 per platform), via the Olostep `@olostep/google-ads-transparency` parser through `/api/ads`. Each lookup costs about 150 Olostep credits.
+The dark Experiments bar at the very top switches concepts and shows the live commit's hash and author. Open pages check `/api/version` every 10 s and reload when a new commit is live. It sits above the site and isn't part of any experience. `?exp=hits` (or `?exp=ads`) opens an experiment directly. **Ad Transparency** takes a domain and shows its ads from Google's Ads Transparency Center (Search, YouTube, Maps, Play, Shopping; US region; the latest 100 per platform), via the Olostep `@olostep/google-ads-transparency` parser through `/api/ads`. Each lookup costs about 150 Olostep credits.
+
+**Greatest Hits** (`app/greatest-hits.tsx`) is the dark take on Wrapped: the company is the artist and its year is a record. The sleeve art is generated from the domain. You can grab the record and scratch it, and the deck tilts toward the cursor. Submitting drops the tonearm and runs the same research job as Wrapped (`useResearchRun` in `app/research.tsx`). The job shows as a live recording session, with one mixing-desk channel per research task, and the cards come back as tracks. Its styles are the `gh-` block at the end of `app/globals.css`, and every animation there turns off under `prefers-reduced-motion`.
 
 ## What it pulls
 

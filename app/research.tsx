@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 
-type Run = {
+export type Run = {
   pages: number;
   sites: number;
   domain: string;
@@ -45,13 +45,14 @@ function taskOrder(task: Run["tasks"][number]) {
   return order.indexOf(task.id.split("-")[0]!);
 }
 
-export function Research({
-  domain,
-  resume,
-}: {
-  domain: string;
-  resume: string;
-}) {
+// Starts a job (or resumes `resume`) and polls it. Shared by every experiment's UI.
+// `query` adds parameters to the URL written for the job, e.g. which experiment shows it.
+export function useResearchRun(
+  domain: string,
+  resume: string,
+  query: Record<string, string> = {},
+) {
+  const extra = new URLSearchParams(query).toString();
   const [run, setRun] = useState<Run | null>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -83,7 +84,9 @@ export function Research({
           history.replaceState(
             null,
             "",
-            "/?" + new URLSearchParams({ domain, job: String(id) }).toString(),
+            "/?" +
+              new URLSearchParams({ domain, job: String(id) }).toString() +
+              (extra ? "&" + extra : ""),
           );
         }
         const r = await fetch(
@@ -107,7 +110,25 @@ export function Research({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [domain, resume, retry]);
+  }, [domain, resume, retry, extra]);
+  return {
+    run,
+    error,
+    retry: () => {
+      setError("");
+      setRetry((n) => n + 1);
+    },
+  };
+}
+
+export function Research({
+  domain,
+  resume,
+}: {
+  domain: string;
+  resume: string;
+}) {
+  const { run, error, retry } = useResearchRun(domain, resume);
   const tasks = [...(run?.tasks ?? [])].sort(
     (a, b) => taskOrder(a) - taskOrder(b),
   );
@@ -136,13 +157,7 @@ export function Research({
               : (labels[run?.stage ?? ""] ?? "Starting research…"))}
       </h2>
       {error && (
-        <button
-          className="mt-4 text-brand underline"
-          onClick={() => {
-            setError("");
-            setRetry((n) => n + 1);
-          }}
-        >
+        <button className="mt-4 text-brand underline" onClick={retry}>
           Retry
         </button>
       )}

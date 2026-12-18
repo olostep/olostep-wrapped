@@ -16,6 +16,7 @@ import {
 } from "../lib/domain";
 
 import AdTransparency from "./ad-transparency";
+import GreatestHits from "./greatest-hits";
 import { Research } from "./research";
 
 const STORY_MS = 6500;
@@ -48,7 +49,15 @@ function domainParam() {
 }
 
 export default function Home() {
-  const [tab, setTab] = useState<Experiment>("wrapped");
+  const [chosen, setTab] = useState<Experiment | null>(null);
+  // ?exp=hits opens an experiment directly, so its job links come back to it.
+  const expParam = useSyncExternalStore(
+    noSubscribe,
+    () => new URLSearchParams(window.location.search).get("exp") ?? "",
+    () => "",
+  );
+  const tab: Experiment =
+    chosen ?? EXPERIMENTS.find((e) => e.id === expParam)?.id ?? "wrapped";
   const [attempt, setAttempt] = useState(0);
   const [wow, setWow] = useState<string | null>(null);
   const resume = useSyncExternalStore(
@@ -124,6 +133,15 @@ export default function Home() {
     setRaw(next);
     setReading(next);
     setWow(next);
+  }
+
+  if (tab === "hits") {
+    return (
+      <div className="bg-wax">
+        <ExperimentsBar value={tab} onChange={setTab} />
+        <GreatestHits initialDomain={fromUrl} resume={resume} />
+      </div>
+    );
   }
 
   return (
@@ -248,6 +266,7 @@ export default function Home() {
 const EXPERIMENTS = [
   { id: "wrapped", label: "Wrapped" },
   { id: "ads", label: "Ad Transparency" },
+  { id: "hits", label: "Greatest Hits" },
 ] as const;
 type Experiment = (typeof EXPERIMENTS)[number]["id"];
 
