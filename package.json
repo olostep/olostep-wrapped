@@ -10,6 +10,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "trace:smoke": "tsx --conditions=react-server --env-file=.env.local scripts/trace-smoke.ts",
     "format": "prettier --write .",
     "check": "npm run typecheck && npm test && eslint --max-warnings=0 && prettier --check . && npm run secrets",
     "secrets": "git ls-files -z | xargs -0 secretlint --maskSecrets"
@@ -37,6 +38,7 @@
     "prettier": "^3.10.3",
     "secretlint": "^14.1.0",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.16",
     "typescript": "^5",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"
