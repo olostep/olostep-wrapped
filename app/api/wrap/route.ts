@@ -89,13 +89,23 @@ export async function GET(request: Request) {
       // Live board: the page applies pushed rows (GET /api/wrap/events) on top.
       findings,
       agents,
-      cards: cards.map(({ headline, copy, evidenceIds }) => ({
-        headline,
-        copy,
-        sources: evidence
-          .filter((e) => evidenceIds.includes(e.id))
-          .map((e) => e.sourceUrl),
-      })),
+      albumTitle: job.albumTitle,
+      cards: cards.map(({ headline, copy, beat, contrast, evidenceIds }) => {
+        const cited = evidence.filter(
+          (e) =>
+            evidenceIds.includes(e.id) && e.verificationStatus === "verified",
+        );
+        // Don't guess a day when sources disagree or a legacy card has no date.
+        const dates = new Set(cited.map((e) => e.eventDate));
+        return {
+          headline,
+          copy,
+          beat,
+          contrast: contrast || undefined,
+          eventDate: dates.size === 1 ? cited[0]?.eventDate : undefined,
+          sources: [...new Set(cited.map((e) => e.sourceUrl))],
+        };
+      }),
     },
     { headers: { "Cache-Control": "no-store" } },
   );

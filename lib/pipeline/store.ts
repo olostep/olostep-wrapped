@@ -56,6 +56,7 @@ export type State = Job & {
   scout?: Scout;
   failedTasks?: string[];
   reports: Record<string, Report>;
+  albumTitle?: string;
   cards: Card[];
 };
 export type Lease = { job: State; task: Work; lease: string; attempts: number };

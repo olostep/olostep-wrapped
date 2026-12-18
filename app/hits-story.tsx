@@ -1,129 +1,114 @@
 "use client";
 
-// The record, played: a full-screen story of the company's year. It opens with
-// what we know at once (the brand, its pitch), adds the band and the charts when
-// the scout reports, keeps a live studio scene while research runs, and slots in
-// each finding as a track the moment the editor writes it.
-import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
-
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useState,
+  useRef,
+} from "react";
+import { type Track, tracksFor, sampleRun, sampleOpening } from "./album";
 import type { BrandTheme } from "./brand-theme";
 import { Label, Stencil, artFor } from "./record-art";
 import { type Run, useResearchRun } from "./research";
 
-const TRACK_MS = 8000;
-
-type Track =
-  | { id: string; kind: "intro"; title: string; body: string }
-  | { id: string; kind: "band"; title: string; body: string }
-  | {
-      id: string;
-      kind: "charts";
-      title: string;
-      rows: { name: string; note: string; you?: boolean }[];
-    }
-  | {
-      id: string;
-      kind: "card";
-      title: string;
-      body: string;
-      sources: string[];
-    }
-  | { id: string; kind: "studio"; title: string }
-  | { id: string; kind: "outro"; title: string };
+const TRACK_MS = 9000;
 
 const STAGES: Record<string, string> = {
   queued: "Warming up the studio",
-  resolve: "Finding the band",
-  scout: "Finding the band",
+  resolve: "Finding your starting point",
+  scout: "Finding your starting point",
   dispatch: "Recording sessions",
-  "review-gaps": "Overdubs",
+  "review-gaps": "Filling in the gaps",
   verify: "Mixing",
   write: "Mastering",
   done: "Out now",
   failed: "Session cancelled",
 };
 
-function tracksFor(
-  domain: string,
-  theme: BrandTheme | null,
-  run: Run | null,
-): Track[] {
-  const name = theme?.brand.name ?? run?.scout?.company ?? domain;
-  const tracks: Track[] = [
-    {
-      id: "intro",
-      kind: "intro",
-      title: name,
-      body:
-        theme?.brand.tagline ||
-        run?.scout?.summary ||
-        `A year of ${domain}, pressed to wax.`,
-    },
-  ];
-  if (run?.scout) {
-    tracks.push({
-      id: "band",
-      kind: "band",
-      title: "Meet the band",
-      body: run.scout.summary,
-    });
-    if (run.scout.competitors.length >= 2)
-      tracks.push({
-        id: "charts",
-        kind: "charts",
-        title: "This year's charts",
-        rows: [
-          { name, note: "Your record. Obviously.", you: true },
-          ...run.scout.competitors
-            .slice(0, 5)
-            .map((c) => ({ name: c.name, note: c.reason })),
-        ],
-      });
-  }
-  for (const [i, card] of (run?.cards ?? []).entries())
-    tracks.push({
-      id: `card-${i}`,
-      kind: "card",
-      title: card.headline,
-      body: card.copy,
-      sources: card.sources,
-    });
-  if (run?.result)
-    tracks.push({ id: "outro", kind: "outro", title: "Out now" });
-  else tracks.push({ id: "studio", kind: "studio", title: "In the studio" });
-  return tracks;
-}
-
 type Layout = "flood" | "night" | "paper";
-const LAYOUTS: Layout[] = ["flood", "night", "paper"];
-
-function layoutOf(track: Track, index: number): Layout {
-  if (track.kind === "intro" || track.kind === "outro") return "flood";
-  if (track.kind === "studio") return "night";
-  return LAYOUTS[index % 3] ?? "night";
+function layoutOf(track: Track): Layout {
+  if (track.kind === "studio" || track.kind === "comparison") return "night";
+  if (track.kind === "card" && track.card.beat !== "twist") return "paper";
+  return "flood";
 }
 
-export default function HitsStory({
-  domain,
-  resume,
-  theme,
-  onExit,
-}: {
+type PlayerProps = {
   domain: string;
-  resume: string;
   theme: BrandTheme | null;
   onExit: () => void;
+};
+export default function HitsStory({
+  sample,
+  resume,
+  ...props
+}: PlayerProps & { sample?: boolean; resume: string }) {
+  if (sample)
+    return (
+      <RecordPlayer
+        {...props}
+        run={sampleRun}
+        opening={sampleOpening}
+        error=""
+        retry={props.onExit}
+      />
+    );
+  return <LiveStory {...props} resume={resume} />;
+}
+
+function LiveStory({ resume, ...props }: PlayerProps & { resume: string }) {
+  const research = useResearchRun(props.domain, resume, { exp: "hits" });
+  const opening =
+    props.theme?.brand.tagline ||
+    research.run?.scout?.summary ||
+    "What did you set out to build? And where did it take you?";
+  return <RecordPlayer {...props} {...research} opening={opening} />;
+}
+
+function usePlayback(
+  track: Track,
+  at: number,
+  paused: boolean,
+  setIndex: (index: number) => void,
+) {
+  // Pause the timer along with the progress bar, including while browsing tracks.
+  const timer = useRef({ id: "", remaining: TRACK_MS });
+  useEffect(() => {
+    if (timer.current.id !== track.id)
+      timer.current = { id: track.id, remaining: TRACK_MS };
+    if (paused || track.kind === "studio" || track.kind === "outro") return;
+    const start = performance.now();
+    const id = setTimeout(() => setIndex(at + 1), timer.current.remaining);
+    return () => {
+      clearTimeout(id);
+      timer.current.remaining -= performance.now() - start;
+    };
+  }, [at, track.id, track.kind, paused, setIndex]);
+}
+function RecordPlayer({
+  domain,
+  theme,
+  onExit,
+  run,
+  error,
+  retry,
+  opening,
+}: PlayerProps & {
+  run: Run | null;
+  error: string;
+  retry: () => void;
+  opening: string;
 }) {
-  const { run, error, retry } = useResearchRun(domain, resume, { exp: "hits" });
-  const tracks = tracksFor(domain, theme, run);
+  const name =
+    theme?.brand.name || run?.scout?.company || run?.company || domain;
+  const tracks = tracksFor(name, opening, run);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [list, setList] = useState(false);
   const at = Math.min(index, tracks.length - 1);
   const track = tracks[at] ?? tracks[0]!;
-  const layout = layoutOf(track, at);
-  const live = track.kind === "studio";
-  const { palette } = artFor(domain, theme);
+  const layout = layoutOf(track);
+  const { palette } = artFor(theme);
   const [sleeve, ink, accent] = palette;
 
   // The scene we're leaving stays underneath, untouched, while the new one
@@ -148,19 +133,22 @@ export default function HitsStory({
     setIndex(Math.max(0, Math.min(tracks.length - 1, next)));
   }
 
-  // Auto-advance like a story; the studio waits for new tracks instead.
-  useEffect(() => {
-    if (paused || live || list || track.kind === "outro") return;
-    const id = setTimeout(() => go(at + 1), TRACK_MS);
-    return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [at, track.id, paused, live, list]);
+  usePlayback(track, at, paused || list, setIndex);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        if (list) setList(false);
+        else onExit();
+        return;
+      }
+      if (list) return;
       if (event.key === "ArrowRight") go(at + 1);
       else if (event.key === "ArrowLeft") go(at - 1);
-      else if (event.key === " ") {
+      else if (
+        event.key === " " &&
+        !(event.target instanceof HTMLButtonElement)
+      ) {
         event.preventDefault();
         setPaused((p) => !p);
       }
@@ -183,7 +171,7 @@ export default function HitsStory({
       onClick={(event) => {
         // Tap like a story: back on the left third, forward elsewhere.
         const target = event.target as HTMLElement;
-        if (target.closest("a, button, input, .ghs-panel")) return;
+        if (list || target.closest("a, button, input, .ghs-panel")) return;
         go(event.clientX < window.innerWidth / 3 ? at - 1 : at + 1);
       }}
     >
@@ -197,12 +185,14 @@ export default function HitsStory({
           layout={s.layout}
           at={s.at}
           domain={domain}
-          theme={theme}
           run={run}
           error={error}
           retry={retry}
           onExit={onExit}
-          onReplay={() => go(0)}
+          onReplay={() => {
+            setPaused(false);
+            go(0);
+          }}
           static={s.still}
         />
       ))}
@@ -210,7 +200,7 @@ export default function HitsStory({
       {/* One disc across every scene: it glides to each layout's spot. */}
       <div className="ghs-disc" aria-hidden>
         <div
-          className={`gh-record ghs-spin size-full rounded-full ${paused ? "[animation-play-state:paused]" : ""}`}
+          className={`gh-record ghs-spin size-full rounded-full ${paused || list ? "[animation-play-state:paused]" : ""}`}
         >
           <Label domain={domain} theme={theme} id="ghs-label" />
         </div>
@@ -230,7 +220,9 @@ export default function HitsStory({
               <span className="block h-full overflow-hidden rounded-full bg-current/25">
                 {i < at && <span className="block h-full bg-current" />}
                 {i === at &&
-                  (t.kind === "studio" ? (
+                  (t.kind === "outro" ? (
+                    <span className="block h-full bg-current" />
+                  ) : t.kind === "studio" ? (
                     <span className="ghs-live block h-full w-1/3 bg-current" />
                   ) : (
                     <span
@@ -251,7 +243,8 @@ export default function HitsStory({
           <button
             type="button"
             onClick={onExit}
-            className="flex cursor-pointer items-center gap-3 rounded-full py-1 pr-2 hover:opacity-70"
+            aria-label="Exit record"
+            className="flex min-w-0 cursor-pointer items-center gap-3 rounded-full py-1 pr-2 hover:opacity-70"
           >
             <span aria-hidden>✕</span>
             {theme?.logo ? (
@@ -265,14 +258,14 @@ export default function HitsStory({
                 />
               </span>
             ) : (
-              <span>{theme?.brand.name ?? domain}</span>
+              <span className="truncate">{name}</span>
             )}
           </button>
         </div>
       </header>
 
-      <footer className="ghs-hud absolute inset-x-0 bottom-0 z-20 flex items-center justify-between gap-4 px-4 pb-4 font-tape text-[11px] tracking-[0.16em] uppercase sm:px-8 sm:pb-6 sm:text-xs">
-        <div className="flex items-center gap-1">
+      <footer className="ghs-hud absolute inset-x-0 bottom-0 z-20 grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 pb-4 font-tape text-[11px] tracking-[0.16em] uppercase sm:px-8 sm:pb-6 sm:text-xs">
+        <div className="col-start-2 flex items-center gap-1">
           <Transport label="Previous track" onClick={() => go(at - 1)}>
             <path d="M6 5h2v14H6zM20 5v14L9 12z" />
           </Transport>
@@ -292,7 +285,7 @@ export default function HitsStory({
         <button
           type="button"
           onClick={() => setList((l) => !l)}
-          className="grid size-10 cursor-pointer place-items-center rounded-full border border-current/30 hover:bg-current/10"
+          className="grid size-10 cursor-pointer place-items-center justify-self-end rounded-full border border-current/30 hover:bg-current/10"
           aria-expanded={list}
           aria-label="Tracklist"
         >
@@ -372,15 +365,15 @@ function Tracklist({
       onClick={onClose}
     >
       <div
-        className="ghs-panel h-full w-full max-w-md overflow-y-auto bg-wax p-6 text-cream sm:p-8"
+        className="ghs-panel h-full w-full max-w-md overflow-y-auto bg-white p-6 text-[#141619] sm:p-8"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between font-tape text-xs tracking-[0.2em] uppercase">
-          <span className="text-cream/60">Tracklist</span>
+          <span className="text-mute">Tracklist</span>
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer hover:text-acid"
+            className="cursor-pointer hover:text-brand"
           >
             Close ✕
           </button>
@@ -391,13 +384,16 @@ function Tracklist({
               <button
                 type="button"
                 onClick={() => onPick(i)}
-                className={`grid w-full cursor-pointer grid-cols-[2.5rem_1fr] items-baseline gap-2 border-b border-cream/10 py-3.5 text-left hover:text-acid ${i === at ? "text-acid" : ""}`}
+                className={`grid w-full cursor-pointer grid-cols-[2.5rem_1fr] items-baseline gap-2 border-b border-black/10 py-3.5 text-left hover:text-brand ${i === at ? "text-brand" : ""}`}
               >
                 <span className="font-tape text-xs">
                   {String(i + 1).padStart(2, "0")}
                 </span>
-                <span className="font-poster text-xl leading-tight tracking-wide uppercase">
-                  {t.kind === "studio" ? "In the studio (live)" : t.title}
+                <span className="font-display text-xl leading-tight tracking-tight">
+                  <small className="mb-1 block text-sm text-mute">
+                    {t.label}
+                  </small>
+                  {t.title}
                 </span>
               </button>
             </li>
@@ -410,43 +406,33 @@ function Tracklist({
 
 /* ---------- Scenes ---------- */
 
-function Words({
-  text,
-  delayMs = 0,
-  step = 70,
-}: {
-  text: string;
-  delayMs?: number;
-  step?: number;
-}) {
-  return (
-    <>
-      {text.split(/\s+/).map((word, i) => (
-        <span
-          key={i}
-          className="inline-block overflow-hidden pb-[0.06em] align-bottom"
-        >
-          <span
-            className="gh-drop inline-block"
-            style={{ animationDelay: `${delayMs + i * step}ms` }}
-          >
-            {word}&nbsp;
-          </span>
-        </span>
-      ))}
-    </>
-  );
+function dateLabel(iso: string) {
+  return new Date(iso).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
 }
 
-function headlineSize(text: string) {
-  const n = text.length;
-  return n > 70
-    ? "clamp(2rem,4.4vw,4rem)"
-    : n > 40
-      ? "clamp(2.4rem,5.6vw,5.4rem)"
-      : n > 18
-        ? "clamp(2.8rem,7.4vw,7.4rem)"
-        : "clamp(3.4rem,11vw,11rem)";
+function Sources({ card }: { card: Run["cards"][number] }) {
+  return (
+    <div className="mt-5 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+      {card.eventDate && (
+        <time dateTime={card.eventDate}>{dateLabel(card.eventDate)}, 2026</time>
+      )}
+      {card.sources.map((url) => (
+        <a
+          key={url}
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className="underline decoration-current/40 underline-offset-4 hover:decoration-current"
+        >
+          {hostname(url)} ↗
+        </a>
+      ))}
+    </div>
+  );
 }
 
 function Scene({
@@ -454,7 +440,6 @@ function Scene({
   layout,
   at,
   domain,
-  theme,
   run,
   error,
   retry,
@@ -466,7 +451,6 @@ function Scene({
   layout: Layout;
   at: number;
   domain: string;
-  theme: BrandTheme | null;
   run: Run | null;
   error: string;
   retry: () => void;
@@ -478,151 +462,51 @@ function Scene({
   return (
     <section
       className={`ghs-scene ghs-${layout} ${still ? "" : "ghs-enter"}`}
+      inert={still}
       aria-live={still ? undefined : "polite"}
     >
-      <span aria-hidden className="ghs-number font-poster">
-        {number}
-      </span>
-      <div className="ghs-body">
-        <p className="gh-fade font-tape text-xs tracking-[0.24em] uppercase opacity-70">
-          {track.kind === "studio" && (
-            <span className="mr-2 inline-block size-2 rounded-full bg-tomato align-middle gh-blink" />
-          )}
-          {track.kind === "studio" ? "Live" : `Track ${number}`}
+      <div className="ghs-body gh-fade" data-track={track.kind}>
+        <p className="font-tape text-xs tracking-[.12em] uppercase opacity-80">
+          {number} / {track.label}
         </p>
-        {track.kind === "intro" && <Intro track={track} theme={theme} />}
-        {track.kind === "band" && (
-          <>
-            <h2
-              className="ghs-title"
-              style={{ fontSize: headlineSize(track.title) }}
-            >
-              <Words text={track.title} />
-            </h2>
-            <p className="ghs-copy gh-fade" style={{ animationDelay: "380ms" }}>
-              {track.body}
-            </p>
-          </>
+        {track.kind === "studio" ? (
+          <Studio run={run} error={error} retry={retry} />
+        ) : (
+          <h2 className="ghs-title">{track.title}</h2>
         )}
-        {track.kind === "charts" && <Charts track={track} />}
+        {track.kind === "intro" && <p className="ghs-copy">{track.body}</p>}
         {track.kind === "card" && (
           <>
-            <h2
-              className="ghs-title"
-              style={{ fontSize: headlineSize(track.title) }}
-            >
-              <Words text={track.title} />
-            </h2>
-            <p className="ghs-copy gh-fade" style={{ animationDelay: "420ms" }}>
-              {track.body}
-            </p>
-            {track.sources.length > 0 && (
-              <p
-                className="gh-fade relative z-20 mt-6 flex flex-wrap gap-2"
-                style={{ animationDelay: "600ms" }}
-              >
-                {track.sources.slice(0, 2).map((url, k) => (
-                  <a
-                    key={k}
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="rounded-full border border-current/30 px-3 py-1 font-tape text-[11px] tracking-[0.08em] hover:bg-current/10"
-                  >
-                    {hostname(url)} ↗
-                  </a>
-                ))}
-              </p>
-            )}
+            <p className="ghs-copy">{track.card.copy}</p>
+            <Sources card={track.card} />
           </>
         )}
-        {track.kind === "studio" && (
-          <Studio run={run} error={error} retry={retry} />
+        {track.kind === "comparison" && (
+          <div className="mt-6 grid gap-5 sm:grid-cols-2">
+            {[track.then, track.now].map((card, i) => (
+              <div key={i} className="border-t border-current/30 pt-3">
+                <span className="font-tape text-sm">
+                  {i === 0 ? "Then" : "Now"}
+                </span>
+                <p className="mt-2 text-xl leading-tight tracking-tight sm:text-2xl">
+                  {card.contrast}
+                </p>
+                <Sources card={card} />
+              </div>
+            ))}
+          </div>
         )}
         {track.kind === "outro" && (
           <Outro
-            run={run}
-            theme={theme}
-            domain={domain}
+            track={track}
+            name={run?.company || domain}
+            reason={run?.reason}
             onExit={onExit}
             onReplay={onReplay}
           />
         )}
       </div>
     </section>
-  );
-}
-
-function Intro({
-  track,
-  theme,
-}: {
-  track: Extract<Track, { kind: "intro" }>;
-  theme: BrandTheme | null;
-}) {
-  return (
-    <>
-      {theme?.logo ? (
-        <Stencil
-          src={theme.logo}
-          color="currentColor"
-          stencil={theme.stencil}
-          position="left center"
-          className="gh-fade mt-8 h-[clamp(3rem,10vw,8rem)] w-full max-w-[38rem]"
-          style={{ animationDelay: "120ms" }}
-        />
-      ) : (
-        <h2
-          className="ghs-title mt-4"
-          style={{ fontSize: headlineSize(track.title) }}
-        >
-          <Words text={track.title} />
-        </h2>
-      )}
-      <p
-        className="ghs-title mt-4 opacity-90"
-        style={{ fontSize: "clamp(2.4rem,6vw,6rem)" }}
-      >
-        <Words text="Greatest hits of 2026" delayMs={300} />
-      </p>
-      <p
-        className="ghs-copy gh-fade line-clamp-2"
-        style={{ animationDelay: "700ms" }}
-      >
-        {track.body}
-      </p>
-    </>
-  );
-}
-
-function Charts({ track }: { track: Extract<Track, { kind: "charts" }> }) {
-  return (
-    <>
-      <h2
-        className="ghs-title"
-        style={{ fontSize: "clamp(2.6rem,7vw,6.6rem)" }}
-      >
-        <Words text={track.title} />
-      </h2>
-      <ol className="mt-6 max-w-2xl">
-        {track.rows.map((row, i) => (
-          <li
-            key={row.name + i}
-            className={`gh-fade grid grid-cols-[3rem_1fr] items-baseline gap-3 border-t border-current/20 py-2.5 sm:grid-cols-[4rem_1fr] ${row.you ? "ghs-you" : ""}`}
-            style={{ animationDelay: `${250 + i * 110}ms` }}
-          >
-            <span className="font-poster text-3xl leading-none sm:text-4xl">
-              #{i + 1}
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate font-poster text-2xl leading-tight tracking-wide uppercase sm:text-3xl">
-                {row.name}
-              </span>
-            </span>
-          </li>
-        ))}
-      </ol>
-    </>
   );
 }
 
@@ -648,16 +532,14 @@ function Studio({
     : (STAGES[run?.stage ?? "queued"] ?? "Recording");
   return (
     <>
-      <h2 className="ghs-title" style={{ fontSize: "clamp(2.8rem,8vw,8rem)" }}>
-        <Words text={title} />
-      </h2>
+      <h2 className="ghs-title">{title}</h2>
       {error ? (
         <div className="relative z-20 mt-6 flex items-center gap-4">
           <p>{error}</p>
           <button
             type="button"
             onClick={retry}
-            className="cursor-pointer rounded-full bg-acid px-4 py-2 font-tape text-xs tracking-[0.14em] text-wax uppercase"
+            className="cursor-pointer rounded-full bg-white px-4 py-2 text-[#0a2540]"
           >
             Take two
           </button>
@@ -671,7 +553,7 @@ function Studio({
         >
           {now ? (
             <span key={now.id + tick} className="gh-fade block">
-              <span className="block font-tape text-xs leading-5 tracking-[0.18em] text-acid uppercase">
+              <span className="block font-tape text-xs leading-5 tracking-[0.18em] text-blue-200 uppercase">
                 Now recording · {now.agent}
               </span>
               <span className="line-clamp-3">“{now.question}”</span>
@@ -685,56 +567,75 @@ function Studio({
 }
 
 function Outro({
-  run,
-  theme,
-  domain,
+  track,
+  name,
+  reason,
   onExit,
   onReplay,
 }: {
-  run: Run | null;
-  theme: BrandTheme | null;
-  domain: string;
+  track: Extract<Track, { kind: "outro" }>;
+  name: string;
+  reason?: string;
   onExit: () => void;
   onReplay: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
-  const ok = run?.result === "complete";
+  const [share, setShare] = useState("Copy link");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      setShare("Link copied");
+    } catch {
+      setShare("Copy the URL above");
+    }
+  }
+  if (!track.highlights.length)
+    return (
+      <>
+        <p className="ghs-copy">
+          {reason ||
+            "We couldn’t verify enough distinct events to press a record."}
+        </p>
+        <button type="button" className="ghs-cta mt-6" onClick={onExit}>
+          Try another company
+        </button>
+      </>
+    );
   return (
     <>
-      <h2
-        className="ghs-title"
-        style={{ fontSize: "clamp(3.4rem,12vw,12rem)" }}
-      >
-        <Words text={ok ? "Out now" : "Not enough tape"} />
-      </h2>
-      <p className="ghs-copy gh-fade" style={{ animationDelay: "350ms" }}>
-        {ok
-          ? `${theme?.brand.name ?? run?.company ?? domain}: ${run?.cards.length ?? 0} tracks, pressed from ${run?.pages ?? 0} pages across ${run?.sites ?? 0} sites.`
-          : (run?.reason ??
-            "We couldn't find enough of the public record for a full album.")}
-      </p>
-      <div
-        className="gh-fade relative z-20 mt-8 flex flex-wrap gap-3"
-        style={{ animationDelay: "550ms" }}
-      >
-        <button type="button" onClick={onReplay} className="ghs-cta">
-          ▶ Play from the top
+      <p className="mt-4 text-lg">{name} · Greatest Hits, 2026</p>
+      <ol className="mt-5 max-w-xl border-t border-current/30">
+        {track.highlights.map((card, i) => (
+          <li
+            key={i}
+            className="flex items-baseline gap-4 border-b border-current/30 py-2"
+          >
+            <span className="font-tape text-xs">0{i + 1}</span>
+            <a
+              href={card.sources[0]}
+              target="_blank"
+              rel="noreferrer"
+              className="hover:underline"
+            >
+              {card.headline}
+            </a>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <button type="button" className="ghs-cta" onClick={copy}>
+          {share}
         </button>
         <button
           type="button"
-          onClick={() => {
-            void navigator.clipboard
-              ?.writeText(location.href)
-              .then(() => setCopied(true));
-          }}
           className="ghs-cta ghs-cta-ghost"
+          onClick={onReplay}
         >
-          {copied ? "Link copied" : "Share the record"}
+          Replay
         </button>
         <button
           type="button"
+          className="cursor-pointer text-sm hover:underline"
           onClick={onExit}
-          className="ghs-cta ghs-cta-ghost"
         >
           Press another
         </button>
@@ -771,11 +672,11 @@ function Desk({ tasks, loading }: { tasks: Run["tasks"]; loading: boolean }) {
               style={{ animationDelay: `${i * 50}ms` }}
             >
               <span
-                className={`size-2 rounded-full ${failed ? "bg-tomato" : done ? "bg-acid" : running ? "bg-sun gh-blink" : "bg-cream/15"}`}
+                className={`size-2 rounded-full ${failed ? "bg-tomato" : done ? "bg-blue-300" : running ? "bg-sun gh-blink" : "bg-cream/15"}`}
               />
-              <div className="relative h-24 w-2.5 overflow-hidden rounded-full bg-black">
+              <div className="relative h-16 w-2.5 overflow-hidden rounded-full bg-black">
                 <span
-                  className={`absolute inset-x-0 bottom-0 rounded-full bg-gradient-to-t from-acid via-sun to-tomato transition-[height] duration-700 ${running ? "gh-meter" : ""}`}
+                  className={`absolute inset-x-0 bottom-0 rounded-full bg-gradient-to-t from-brand to-blue-200 transition-[height] duration-700 ${running ? "gh-meter" : ""}`}
                   style={{
                     height: running ? undefined : `${level}%`,
                     animationDelay: `${i * -230}ms`,

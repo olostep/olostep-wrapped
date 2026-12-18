@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import type { Card } from "../lib/contracts";
 import type { AgentState, BoardEvent, Finding } from "../lib/pipeline/board";
 import { TOPICS } from "../lib/topics";
 
@@ -34,7 +35,11 @@ export type Run = {
   findings?: Finding[];
   /** Each agent run with what it is doing now. */
   agents?: AgentState[];
-  cards: { headline: string; copy: string; sources: string[] }[];
+  albumTitle?: string;
+  cards: (Pick<Card, "headline" | "copy" | "beat" | "contrast"> & {
+    eventDate?: string;
+    sources: string[];
+  })[];
 };
 const labels: Record<string, string> = {
   resolve: "Discovering your company",

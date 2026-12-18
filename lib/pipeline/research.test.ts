@@ -105,7 +105,7 @@ test("file each grounded finding on the board by topic, dated as a range", () =>
 });
 
 import { advance } from "./worker";
-import { selectCards } from "./editor";
+import { edit, selectCards } from "./editor";
 import { input } from "./store";
 
 test("reject nonpublic domain formats and credentials", () => {
@@ -211,10 +211,59 @@ test("reject hallucinated references, unsupported headline figures and repeated 
     selectCards(job, report.evidence, [
       { ...card, evidenceIds: ["invented"] },
       { ...card, headline: "Raised 999 million" },
+      { ...card, contrast: "Grew to 999 customers" },
       card,
       card,
     ]),
   ).toEqual([{ ...card, jobId: job.id }]);
+});
+
+test("the editor keeps the story but drops a cover based on a rejected event", async () => {
+  const state = structuredClone(job);
+  const { report } = ground(
+    state,
+    task,
+    pages,
+    { company: job.company, exclusion: "", leads: [], findings: [finding] },
+    5,
+  );
+  const evidence = ["Launch", "Release", "Update"].map((event, i) => ({
+    ...report.evidence[0]!,
+    id: event,
+    claim: event,
+    quote: event,
+    sourceUrl: "https://example.com/" + event,
+    eventDate: `2026-0${i + 1}-01`,
+  }));
+  state.reports.discovery = { ...report, evidence };
+  const cards = evidence.map((e) => ({
+    headline: e.claim,
+    copy: e.claim,
+    beat: "milestone",
+    contrast: "",
+    evidenceIds: [e.id],
+  }));
+  const draft = { albumTitle: "The long and winding road", cards };
+  const generate = vi
+    .spyOn(model, "generate")
+    .mockResolvedValue({ value: draft, tokens: 10 });
+  try {
+    const output = await edit(state, AbortSignal.timeout(1000));
+    expect(output.albumTitle).toBe(draft.albumTitle);
+    expect(output.cards).toMatchObject(cards);
+    generate.mockResolvedValue({
+      value: {
+        ...draft,
+        cards: [...cards, { ...cards[0], evidenceIds: ["unknown"] }],
+      },
+      tokens: 10,
+    });
+    const rejected = await edit(state, AbortSignal.timeout(1000));
+    expect(rejected.cards).toHaveLength(3);
+    expect(rejected.albumTitle).toBeUndefined();
+  } finally {
+    generate.mockRestore();
+  }
 });
 
 test("follow-ups can overlap history but verification waits for both", () => {

@@ -169,6 +169,7 @@ export async function execute(work: Lease) {
               "Fewer than three distinct verified achievements",
             );
           state.cards = output.cards;
+          state.albumTitle = output.albumTitle;
           state.result = "complete";
           state.stage = "done";
           return [];

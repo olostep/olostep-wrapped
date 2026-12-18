@@ -81,7 +81,18 @@ export const EvidenceSchema = z
   });
 export type Evidence = z.infer<typeof EvidenceSchema>;
 
+export const BeatSchema = z.enum([
+  "move",
+  "repeat",
+  "twist",
+  "impact",
+  "milestone",
+]);
+
 export const CardSchema = z.object({
+  beat: BeatSchema.optional(),
+  /** Paired captions for two comparable events in the same story. */
+  contrast: z.string().optional(),
   jobId: z.string().min(1),
   headline: z.string().min(1),
   copy: z.string().min(1),
