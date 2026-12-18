@@ -44,11 +44,22 @@ export type ScrapedPage = {
   credits: number;
 };
 
-export type Scrape = (url: string) => Promise<ScrapedPage>;
+export type ScrapeOptions = {
+  /** Epoch ms: no attempt starts or runs past it. */
+  deadline?: number;
+};
+
+export type Scrape = (
+  url: string,
+  options?: ScrapeOptions,
+) => Promise<ScrapedPage>;
 
 class RetryableError extends Error {}
 
-async function requestScrape(url: string): Promise<ScrapedPage> {
+async function requestScrape(
+  url: string,
+  timeoutMs: number,
+): Promise<ScrapedPage> {
   const response = await fetch("https://api.olostep.com/v1/scrapes", {
     method: "POST",
     headers: {
@@ -56,7 +67,7 @@ async function requestScrape(url: string): Promise<ScrapedPage> {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ url_to_scrape: url, formats: ["markdown"] }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (response.status === 429 || response.status >= 500) {
     throw new RetryableError(`Olostep answered ${response.status}`);
@@ -71,7 +82,8 @@ async function requestScrape(url: string): Promise<ScrapedPage> {
 }
 
 /** Scrapes one public page as markdown. */
-export const scrapeMarkdown: Scrape = (url) => {
+export const scrapeMarkdown: Scrape = (url, options = {}) => {
+  const deadline = options.deadline ?? Infinity;
   if (!/^https?:\/\//i.test(url)) {
     return Promise.reject(new Error("Only http(s) URLs can be scraped"));
   }
@@ -81,8 +93,10 @@ export const scrapeMarkdown: Scrape = (url) => {
     (tool) =>
       withSlot(async () => {
         for (let attempt = 1; ; attempt++) {
+          const left = deadline - Date.now();
+          if (left <= 0) throw new Error("Out of time before scraping");
           try {
-            const page = await requestScrape(url);
+            const page = await requestScrape(url, Math.min(TIMEOUT_MS, left));
             tool.update({
               metadata: {
                 credits: page.credits,
@@ -97,7 +111,9 @@ export const scrapeMarkdown: Scrape = (url) => {
               error instanceof TypeError ||
               (error instanceof Error && error.name === "TimeoutError");
             if (!transient || attempt >= MAX_ATTEMPTS) throw error;
-            await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
+            const wait = 1000 * 2 ** attempt;
+            if (Date.now() + wait >= deadline) throw error;
+            await new Promise((r) => setTimeout(r, wait));
           }
         }
       }),

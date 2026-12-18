@@ -19,5 +19,26 @@ export function isDomain(value: string) {
   );
 }
 
+const RESERVED_TLDS = new Set([
+  "localhost",
+  "local",
+  "internal",
+  "intranet",
+  "lan",
+  "home",
+  "corp",
+  "test",
+  "example",
+  "invalid",
+  "onion",
+  "arpa",
+]);
+
+/** A public hostname: a domain whose last label is a real-looking TLD. No IPs, no localhost. */
+export function isPublicDomain(value: string) {
+  const tld = value.split(".").at(-1) ?? "";
+  return isDomain(value) && /^[a-z]{2,}$/.test(tld) && !RESERVED_TLDS.has(tld);
+}
+
 /** Response of GET /api/dns. */
 export type DnsResult = { ok: boolean };

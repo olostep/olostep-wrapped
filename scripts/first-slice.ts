@@ -1,119 +1,103 @@
-// The "first slice" end to end, with no LLM: one company, the product agent,
-// launch cards from its changelog. Costs a few Olostep credits.
-// Run: npm run slice -- <domain> [year]
-import { launchCards, researchChangelog } from "../lib/agents/product";
-import type { Job, Task } from "../lib/contracts";
-import { isDomain, normalizeDomain } from "../lib/domain";
-import { runJobChecks } from "../lib/evals/run";
-import { scrapeMarkdown } from "../lib/olostep";
-import {
-  flushTracing,
-  initTracing,
-  jobTraceId,
-  tracingEnabled,
-  traceStep,
-  traceTask,
-} from "../lib/tracing";
+// The "first slice" end to end, with no LLM: the product agent finds a
+// company's changelog and writes launch cards. Costs a few Olostep credits
+// per domain. Run: npm run slice -- <domain> [more domains] [year]
+// One domain prints its cards; several print one comparison table.
+import { isPublicDomain, normalizeDomain } from "../lib/domain";
+import { runSlice, type SliceResult } from "../lib/slice";
+import { initTracing } from "../lib/tracing";
 
-const MONTH_NAMES = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
+function printOne(result: SliceResult): void {
+  console.log(`${result.domain} · ${result.year}`);
+  console.log(`Path used: ${result.pathUsed ?? "none found"}\n`);
+  result.cards.forEach((card, i) => {
+    console.log(
+      `${i + 1}. ${card.headline}\n   ${card.copy}\n   ${card.sourceUrl}`,
+    );
+  });
+  if (result.cards.length === 0) console.log("No verified launches found.");
+
+  const { totals } = result;
+  console.log(
+    `\nVerified launches in ${result.year}: ${totals.verifiedLaunches}`,
+  );
+  if (totals.busiestMonth) {
+    console.log(
+      `Busiest month: ${totals.busiestMonth.month} (${totals.busiestMonth.count})`,
+    );
+  }
+  console.log(
+    `Entries outside ${result.year} (unverified): ${totals.otherEntries}`,
+  );
+
+  console.log("\nChecks:");
+  const width = Math.max(...result.checks.map((check) => check.name.length));
+  for (const check of result.checks) {
+    const verdict = check.pass ? "PASS" : `FAIL  ${check.reason}`;
+    console.log(`${check.name.padEnd(width)}  ${verdict}`);
+  }
+  console.log(
+    `\nOlostep credits spent: ${result.credits} (${result.pages} pages)`,
+  );
+  console.log(
+    result.traceId
+      ? `Trace ID: ${result.traceId}`
+      : "Langfuse keys not set: no trace was sent.",
+  );
+}
+
+function printTable(results: (SliceResult | string)[], domains: string[]) {
+  const rows = [
+    ["domain", "path used", "verified", "busiest month", "checks", "credits"],
+  ];
+  results.forEach((result, i) => {
+    if (typeof result === "string") {
+      rows.push([domains[i] ?? "", `failed: ${result}`, "", "", "", ""]);
+      return;
+    }
+    const busiest = result.totals.busiestMonth;
+    rows.push([
+      result.domain,
+      result.pathUsed ?? "none",
+      String(result.totals.verifiedLaunches),
+      busiest ? `${busiest.month} (${busiest.count})` : "-",
+      `${result.checks.filter((c) => c.pass).length}/${result.checks.length}`,
+      String(result.credits),
+    ]);
+  });
+  const widths = (rows[0] ?? []).map((_, column) =>
+    Math.max(...rows.map((row) => (row[column] ?? "").length)),
+  );
+  for (const row of rows) {
+    console.log(row.map((cell, i) => cell.padEnd(widths[i] ?? 0)).join("  "));
+  }
+  for (const result of results) {
+    if (typeof result === "string" || !result.traceId) continue;
+    console.log(`${result.domain} trace: ${result.traceId}`);
+  }
+}
 
 async function main(): Promise<void> {
-  const domain = normalizeDomain(process.argv[2] ?? "");
-  const year = Number(process.argv[3] ?? new Date().getUTCFullYear());
-  if (!isDomain(domain) || !Number.isInteger(year)) {
-    console.error("Usage: npm run slice -- <domain> [year]");
+  const args = process.argv.slice(2);
+  const yearArg = args.find((arg) => /^\d{4}$/.test(arg));
+  const year = Number(yearArg ?? new Date().getUTCFullYear());
+  const domains = args.filter((arg) => arg !== yearArg).map(normalizeDomain);
+  if (domains.length === 0 || !domains.every(isPublicDomain)) {
+    console.error("Usage: npm run slice -- <domain> [more domains] [year]");
     process.exitCode = 1;
     return;
   }
   initTracing();
 
-  const now = Date.now();
-  const job: Job = {
-    id: `slice-${domain}-${now}`,
-    domain,
-    year,
-    stage: "dispatch",
-    deadline: new Date(now + 10 * 60_000).toISOString(),
-    remainingCredits: 20,
-    result: null,
-  };
-  const task: Task = {
-    id: `${job.id}-product`,
-    jobId: job.id,
-    agent: "product",
-    question: `What did ${domain} launch in ${year}?`,
-    parentTaskId: null,
-    status: "running",
-    checkpoint: null,
-    proposedLeads: [],
-  };
-
-  try {
-    const research = await traceTask(job, task, () =>
-      researchChangelog(job, task, scrapeMarkdown),
-    );
-    const cards = launchCards(job, research.evidence);
-    const results = await traceStep(job, "verify", () =>
-      runJobChecks(job, cards, research.evidence),
-    );
-    const byId = new Map(research.evidence.map((item) => [item.id, item]));
-
-    console.log(`${domain} · ${year}\n`);
-    cards.forEach((card, i) => {
-      const source = byId.get(card.evidenceIds[0] ?? "")?.sourceUrl ?? "";
-      console.log(`${i + 1}. ${card.headline}\n   ${card.copy}\n   ${source}`);
-    });
-    if (cards.length === 0) console.log("No verified launches found.");
-
-    const verified = research.evidence.filter(
-      (item) => item.verificationStatus === "verified",
-    );
-    const perMonth = new Map<number, number>();
-    for (const item of verified) {
-      const month = Number(item.eventDate.slice(5, 7));
-      perMonth.set(month, (perMonth.get(month) ?? 0) + 1);
-    }
-    const busiest = [...perMonth].sort((a, b) => b[1] - a[1])[0];
-    console.log(`\nVerified launches in ${year}: ${verified.length}`);
-    if (busiest) {
-      console.log(
-        `Busiest month: ${MONTH_NAMES[busiest[0] - 1] ?? "?"} (${busiest[1]})`,
-      );
-    }
-    console.log(
-      `Entries outside ${year} (unverified): ${research.evidence.length - verified.length}`,
-    );
-
-    console.log("\nChecks:");
-    const width = Math.max(...results.map((r) => r.name.length));
-    for (const result of results) {
-      const verdict = result.pass ? "PASS" : `FAIL  ${result.reason}`;
-      console.log(`${result.name.padEnd(width)}  ${verdict}`);
-    }
-    console.log(
-      `\nOlostep credits spent: ${research.credits} (${research.pages} pages)`,
-    );
-    console.log(
-      tracingEnabled()
-        ? `Trace ID: ${await jobTraceId(job.id)}`
-        : "Langfuse keys not set: no trace was sent.",
-    );
-  } finally {
-    await flushTracing();
-  }
+  const results = await Promise.all(
+    domains.map((domain) =>
+      runSlice(domain, year).catch((error: unknown) =>
+        error instanceof Error ? error.message : "unknown error",
+      ),
+    ),
+  );
+  const only = results[0];
+  if (results.length === 1 && only && typeof only !== "string") printOne(only);
+  else printTable(results, domains);
 }
 
 void main();

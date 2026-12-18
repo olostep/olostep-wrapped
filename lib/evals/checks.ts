@@ -71,7 +71,9 @@ function normalizeUrl(raw: string): string {
   try {
     const url = new URL(raw);
     const host = url.hostname.toLowerCase().replace(/^www\./, "");
-    return `${host}${url.pathname.replace(/\/+$/, "")}${url.search}`;
+    // The fragment stays: entries of an inline changelog share one page and
+    // differ only by their heading anchor.
+    return `${host}${url.pathname.replace(/\/+$/, "")}${url.search}${url.hash}`;
   } catch {
     return raw.trim().toLowerCase();
   }

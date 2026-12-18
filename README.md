@@ -77,7 +77,11 @@ Pipeline runs can be traced to [Langfuse](https://langfuse.com), one trace per j
 
 ## First slice
 
-`npm run slice -- langfuse.com` runs the first slice from [PIPELINE.md](PIPELINE.md) end to end without an LLM. The product agent (`lib/agents/product.ts`) reads `https://<domain>/changelog` through the Olostep adapter (`lib/olostep.ts`), turns every dated entry into evidence, writes a card for the five most recent launches of the recap year, runs the checks and prints the cards, totals, credits spent and the Langfuse trace ID. It needs `OLOSTEP_API_KEY` in `.env.local` and spends about one credit per changelog page, at most ten.
+`npm run slice -- langfuse.com` runs the first slice from [PIPELINE.md](PIPELINE.md) end to end without an LLM. The product agent (`lib/agents/product.ts`) tries `/changelog`, `/changes`, `/releases`, `/whats-new`, `/updates` and `/blog` through the Olostep adapter (`lib/olostep.ts`) and uses the first page with at least three entries dated in the recap year. It reads two page formats: dated links, and entries inline under date headings. Every dated entry becomes evidence, the five most recent become cards, the checks run, and the script prints the cards, totals, credits spent and the Langfuse trace ID. Pass several domains to get one comparison table.
+
+It needs `OLOSTEP_API_KEY` in `.env.local` and spends one credit per page: up to 6 to find the path and up to 9 more for pagination.
+
+`POST /api/slice` with `{ "domain": "langfuse.com" }` runs the same code and returns `{ domain, year, pathUsed, cards, totals, checks, credits, pages, traceId }`. It is a demo endpoint: it works inside the request (bounded to 50 seconds and 3 pages), has no auth, and every call spends Olostep credits.
 
 ## How we work
 
@@ -92,16 +96,16 @@ Pipeline runs can be traced to [Langfuse](https://langfuse.com), one trace per j
 
 ## Scripts
 
-| Command                     | What it does                                                                          |
-| --------------------------- | ------------------------------------------------------------------------------------- |
-| `npm run dev`               | Dev server                                                                            |
-| `npm run check`             | Type check, tests, lint, format check, secret scan: the push gate                     |
-| `npm run slice -- <domain>` | First slice, no LLM: launch cards from a company's changelog (spends Olostep credits) |
-| `npm run eval:demo`         | Run the card checks over every fixture and print the results                          |
-| `npm test`                  | Unit tests (Vitest)                                                                   |
-| `npm run secrets`           | Scan every tracked file for secrets                                                   |
-| `npm run format`            | Format everything                                                                     |
-| `npm run build`             | Production build                                                                      |
+| Command                      | What it does                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------- |
+| `npm run dev`                | Dev server                                                                            |
+| `npm run check`              | Type check, tests, lint, format check, secret scan: the push gate                     |
+| `npm run slice -- <domain>…` | First slice, no LLM: launch cards from a company's changelog (spends Olostep credits) |
+| `npm run eval:demo`          | Run the card checks over every fixture and print the results                          |
+| `npm test`                   | Unit tests (Vitest)                                                                   |
+| `npm run secrets`            | Scan every tracked file for secrets                                                   |
+| `npm run format`             | Format everything                                                                     |
+| `npm run build`              | Production build                                                                      |
 
 TypeScript runs with `strict` plus `noUncheckedIndexedAccess` (array and record lookups may be `undefined`), and ESLint uses type-aware rules (no floating promises, no unsafe `any`).
 
