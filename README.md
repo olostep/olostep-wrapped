@@ -6,7 +6,7 @@ The audience is founders of seed through Series D startups, mainly in New York a
 
 ## Flow
 
-A user enters the business domain. From that domain we look up the company, the founders, and what they shipped this year, then generate a wrapped they can post.
+The landing page is that step. The only input is the company domain, set into a story card the founder could post. From that domain we look up the company, the founders, and what they shipped this year, then generate a wrapped.
 
 The post should read like something a founder would actually write: "hey, we've done this and this, our team has grown 10x, 30 new products." The numbers and the claims come from the public record for that company, not from a fixed template.
 
