@@ -6,7 +6,7 @@ The audience is founders of seed through Series D startups, mainly in New York a
 
 ## Flow
 
-The landing page is that step. The only input is the company domain. Next to the field, a phone plays a sample wrapped story (team growth, what shipped, the site in January and December, a share card). The domain you type shows up in it as you type. A light in the field turns green, with a burst, once the domain has an A record (checked by `/api/dns`), and red when it doesn't. Submitting switches the phone to a live "reading the public record" view. A link can name the site: `/?domain=acme.com` (a full URL works too) fills the field and starts right away. The look is dark with loud color: lime, pink, violet and orange, Bricolage Grotesque for display type, and CSS-only animation that turns off under `prefers-reduced-motion`. From that domain we look up the company, the founders, and what they shipped this year, then generate a wrapped.
+The landing page is that step. The only input is the company domain. Next to the field, a phone plays a sample wrapped story (team growth, what shipped, the site in January and December, a share card). The domain you type shows up in it as you type. A light in the field turns green, with a burst, once the domain has an A record (checked by `/api/dns`), and red when it doesn't. Submitting starts the pipeline on the landing page. Live progress shows each task, follow-up, source count and finding count. The finished recap includes source links. Refresh the job URL to resume viewing it. A link can name the site: `/?domain=acme.com` (a full URL works too) fills the field and starts right away. The look is dark with loud color: lime, pink, violet and orange, Bricolage Grotesque for display type, and CSS-only animation that turns off under `prefers-reduced-motion`. From that domain we look up the company, the founders, and what they shipped this year, then generate a wrapped.
 
 The post should read like something a founder would actually write: "hey, we've done this and this, our team has grown 10x, 30 new products." The numbers and the claims come from the public record for that company, not from a fixed template.
 
@@ -131,14 +131,10 @@ npm run research -- langfuse.com 2026
 npm run research -- --resume <job-id>
 ```
 
-The CLI prints a job ID and progress to stderr, then the stored JSON to stdout. Resume continues from saved tasks. For the API, also set a private random `PIPELINE_API_TOKEN` and start Next. Each Node process runs a background worker when all keys are present. The landing page remains independent.
+The CLI prints a job ID and progress to stderr, then the stored JSON to stdout. Resume continues from saved tasks. For the API, also set a private random `PIPELINE_API_TOKEN` and start Next. Each Node process runs a background worker when all keys are present. The worker starts with the database and research provider keys. The landing page uses public `/api/wrap` to start current-year jobs and poll a limited view by job ID. Concurrent submissions for one domain share an active job. The private token only enables the full jobs API below.
 
 - Send `Authorization: Bearer <token>` on both requests. Keep the token server-side.
 - `POST /api/jobs` with JSON `{"domain":"example.com","year":2026}` returns HTTP 202 and `{id}`. Year defaults to the current UTC year.
 - Poll `GET /api/jobs?id=<id>` every few seconds until `result` is set. Inspect `tasks`, `screening`, `reports` and `cards`. Match card evidence IDs to report evidence for quotes and source URLs.
 
 A full run uses discovery, five parallel specialists, up to two follow-ups and one combined fact-check and writing call. `remainingCredits` counts internal task slots, not the provider bill. Reports include model token usage when available. Model verification can miss context, so check the sources before publishing. Screenshot links are hosted by Olostep and may expire.
-
-### Local results page
-
-Run `npm run research:local` and open [127.0.0.1:3100](http://127.0.0.1:3100/). The loopback server requires a development database and starts a worker. Submit a domain to run live research with the configured providers. The page shows preliminary findings while polling, then cards and source excerpts. Reopen the job URL to resume viewing it.

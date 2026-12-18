@@ -7,13 +7,9 @@ export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const { initTracing } = await import("./lib/tracing");
     initTracing();
-    if (env.PIPELINE_API_TOKEN && env.OPENROUTER_API_KEY && env.DATABASE_URL) {
-      const globals = globalThis as { wrappedWorker?: Promise<void> };
-      const { prepare, runWorker } = await import("./lib/pipeline/worker");
-      if (!globals.wrappedWorker) {
-        await prepare();
-        globals.wrappedWorker = runWorker(new AbortController().signal);
-      }
+    if (env.OPENROUTER_API_KEY && env.DATABASE_URL) {
+      const { ensureWorker } = await import("./lib/pipeline/worker");
+      await ensureWorker();
     }
   }
 }

@@ -71,6 +71,7 @@ export async function setup() {
     await tx`select pg_advisory_xact_lock(71622026)`;
     await tx`create table if not exists wrapped_jobs (
       id uuid primary key, state jsonb not null, deadline timestamptz, finished boolean not null default false)`;
+    await tx`create index if not exists wrapped_active_domain on wrapped_jobs ((state->>'domain'),(state->>'year')) where not finished`;
     // Older installations required a job deadline. Keep historical values intact.
     await tx`alter table wrapped_jobs alter column deadline drop not null`;
     await tx`create table if not exists wrapped_tasks (
@@ -86,7 +87,7 @@ async function enqueue(tx: postgres.TransactionSql, id: string, tasks: Work[]) {
     await tx`insert into wrapped_tasks ${tx(tasks.map((task) => ({ job_id: id, id: task.id, task: tx.json(task) })))}`;
 }
 
-export async function startJob(raw: unknown) {
+export async function startJob(raw: unknown, reuseActive = false) {
   const { domain, year } = input.parse(raw);
   const job: State = {
     id: crypto.randomUUID(),
@@ -100,7 +101,14 @@ export async function startJob(raw: unknown) {
     cards: [],
   };
   const sql = db();
-  await sql.begin(async (tx) => {
+  return sql.begin(async (tx) => {
+    if (reuseActive) {
+      await tx`select pg_advisory_xact_lock(hashtext(${domain}), ${year})`;
+      const [existing] = await tx<
+        { id: string }[]
+      >`select id from wrapped_jobs where not finished and state->>'domain'=${domain} and state->>'year'=${String(year)} limit 1`;
+      if (existing) return existing.id;
+    }
     await tx`insert into wrapped_jobs(id,state) values(${job.id},${tx.json(job)})`;
     await enqueue(tx, job.id, [
       {
@@ -110,8 +118,8 @@ export async function startJob(raw: unknown) {
         parentTaskId: null,
       },
     ]);
+    return job.id;
   });
-  return job.id;
 }
 
 export async function readJob(id: string) {

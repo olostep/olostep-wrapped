@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { Research } from "./research";
 import Image from "next/image";
 
 import { type DnsResult, isDomain, normalizeDomain } from "../lib/domain";
@@ -95,6 +96,11 @@ function delay(ms: number): CSSProperties {
 }
 
 export default function Home() {
+  const resume = useSyncExternalStore(
+    noSubscribe,
+    () => new URLSearchParams(window.location.search).get("job") ?? "",
+    () => "",
+  );
   const fromUrl = useSyncExternalStore(noSubscribe, domainParam, () => "");
   const [typed, setRaw] = useState<string | null>(null); // null until they type
   const [error, setError] = useState("");
@@ -140,10 +146,14 @@ export default function Home() {
       : dns.ok
         ? "ok"
         : "fail";
+  const [attempt, setAttempt] = useState(0);
   const hint = error
     ? { text: error, tone: "text-pink" }
     : reading
-      ? { text: `Reading the public record for ${reading}…`, tone: "text-mute" }
+      ? {
+          text: `Research for ${reading} · Progress and results below`,
+          tone: "text-mute",
+        }
       : dnsHint(dnsStatus, preview);
 
   function onSubmit(event: FormEvent) {
@@ -155,6 +165,9 @@ export default function Home() {
       return;
     }
     setError("");
+    history.replaceState(null, "", "/");
+    setAttempt((n) => n + 1);
+    setRaw(next);
     setReading(next);
   }
 
@@ -243,7 +256,10 @@ export default function Home() {
                     onChange={(event) => {
                       setRaw(event.target.value);
                       if (error) setError("");
-                      if (reading) setReading(null);
+                      if (reading) {
+                        history.replaceState(null, "", "/");
+                        setReading(null);
+                      }
                     }}
                     className="min-w-0 flex-1 bg-transparent py-3 font-display text-xl font-semibold tracking-tight text-chalk outline-none placeholder:text-chalk/25 sm:text-2xl"
                   />
@@ -286,11 +302,15 @@ export default function Home() {
             className="rise flex justify-center lg:justify-end"
             style={delay(350)}
           >
-            <Phone
-              domain={domain}
-              reading={reading}
-              ghost={!reading && !preview}
-            />
+            {reading ? (
+              <Research
+                key={reading + attempt}
+                domain={reading}
+                resume={submitted === undefined ? resume : ""}
+              />
+            ) : (
+              <Phone domain={domain} ghost={!preview} />
+            )}
           </div>
         </main>
       </div>
@@ -332,26 +352,18 @@ function Header() {
 
 /* ---------- The phone with an autoplaying story ---------- */
 
-function Phone({
-  domain,
-  reading,
-  ghost,
-}: {
-  domain: string;
-  reading: string | null;
-  ghost: boolean;
-}) {
+function Phone({ domain, ghost }: { domain: string; ghost: boolean }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
-    if (paused || reading) return;
+    if (paused) return;
     const id = setTimeout(
       () => setIndex((i) => (i + 1) % SLIDES.length),
       STORY_MS,
     );
     return () => clearTimeout(id);
-  }, [index, paused, reading]);
+  }, [index, paused]);
 
   const slide: Slide = SLIDES[index] ?? "intro";
 
@@ -373,35 +385,28 @@ function Phone({
 
       <div className="relative h-[600px] w-[320px] rounded-[44px] border border-white/15 bg-black p-2.5 shadow-[0_40px_120px_-20px_rgba(123,92,255,0.55),0_0_0_1px_rgba(255,255,255,0.04)_inset] sm:w-[340px]">
         <div className="relative h-full w-full overflow-hidden rounded-[36px] bg-night">
-          {reading ? (
-            <Reading domain={reading} />
-          ) : (
-            <>
-              <div key={slide} className="absolute inset-0">
-                <SlideView slide={slide} domain={domain} ghost={ghost} />
-              </div>
+          <div key={slide} className="absolute inset-0">
+            <SlideView slide={slide} domain={domain} ghost={ghost} />
+          </div>
 
-              {/* Tap zones */}
-              <button
-                type="button"
-                aria-label="Previous story"
-                className="absolute inset-y-0 left-0 z-10 w-1/3 cursor-w-resize"
-                onClick={() =>
-                  setIndex((i) => (i - 1 + SLIDES.length) % SLIDES.length)
-                }
-              />
-              <button
-                type="button"
-                aria-label="Next story"
-                className="absolute inset-y-0 right-0 z-10 w-2/3 cursor-e-resize"
-                onMouseDown={() => setPaused(true)}
-                onMouseUp={() => setPaused(false)}
-                onMouseLeave={() => setPaused(false)}
-                onClick={() => setIndex((i) => (i + 1) % SLIDES.length)}
-              />
-            </>
-          )}
-
+          {/* Tap zones */}
+          <button
+            type="button"
+            aria-label="Previous story"
+            className="absolute inset-y-0 left-0 z-10 w-1/3 cursor-w-resize"
+            onClick={() =>
+              setIndex((i) => (i - 1 + SLIDES.length) % SLIDES.length)
+            }
+          />
+          <button
+            type="button"
+            aria-label="Next story"
+            className="absolute inset-y-0 right-0 z-10 w-2/3 cursor-e-resize"
+            onMouseDown={() => setPaused(true)}
+            onMouseUp={() => setPaused(false)}
+            onMouseLeave={() => setPaused(false)}
+            onClick={() => setIndex((i) => (i + 1) % SLIDES.length)}
+          />
           {/* Progress bars */}
           <div className="absolute inset-x-4 top-4 z-20 flex gap-1">
             {SLIDES.map((name, i) => (
@@ -409,22 +414,18 @@ function Phone({
                 key={name}
                 className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/25"
               >
-                {reading ? (
-                  <span className="shimmer block h-full w-full" />
-                ) : (
-                  <span
-                    key={`${name}-${index}`}
-                    className={`block h-full bg-white ${i === index ? "story-fill" : ""}`}
-                    style={
-                      {
-                        width:
-                          i < index ? "100%" : i === index ? undefined : "0%",
-                        "--story-ms": `${STORY_MS}ms`,
-                        animationPlayState: paused ? "paused" : "running",
-                      } as CSSProperties
-                    }
-                  />
-                )}
+                <span
+                  key={`${name}-${index}`}
+                  className={`block h-full bg-white ${i === index ? "story-fill" : ""}`}
+                  style={
+                    {
+                      width:
+                        i < index ? "100%" : i === index ? undefined : "0%",
+                      "--story-ms": `${STORY_MS}ms`,
+                      animationPlayState: paused ? "paused" : "running",
+                    } as CSSProperties
+                  }
+                />
               </span>
             ))}
           </div>
@@ -434,7 +435,7 @@ function Phone({
               Wrapped
             </span>
             <span className="rounded-full bg-black/30 px-2 py-0.5 font-mono text-[9px] tracking-[0.14em] uppercase backdrop-blur">
-              {reading ? "Live" : "Preview"}
+              Preview
             </span>
           </div>
         </div>
@@ -736,52 +737,6 @@ function Stat({
       <p className={`mt-1 font-display text-3xl font-extrabold ${color}`}>
         {value}
       </p>
-    </div>
-  );
-}
-
-function Reading({ domain }: { domain: string }) {
-  return (
-    <div className="absolute inset-0 bg-[radial-gradient(120%_80%_at_50%_0%,#2a1a55,var(--night)_60%)] px-6 pt-20">
-      <div className="relative mx-auto grid size-28 place-items-center">
-        <span className="ring-glow absolute inset-0 rounded-full opacity-70" />
-        <span className="absolute inset-1 rounded-full bg-night" />
-        <span className="spin-slow absolute inset-3 rounded-full border-2 border-dashed border-lime/60" />
-        <span className="relative font-display text-xl font-extrabold">
-          2026
-        </span>
-      </div>
-      <p className="mt-6 text-center font-mono text-[11px] tracking-[0.16em] text-chalk/60 uppercase">
-        Reading the public record
-      </p>
-      <p className="mt-1 truncate text-center font-display text-2xl font-extrabold tracking-tight">
-        {domain}
-      </p>
-      <ul className="mt-6 space-y-2">
-        {SOURCES.map((source, i) => (
-          <li
-            key={source.name}
-            className="rise relative overflow-hidden rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5"
-            style={delay(150 + i * 140)}
-          >
-            <span
-              className="shimmer absolute inset-0"
-              style={{ animationDelay: `${i * 200}ms` }}
-            />
-            <span className="relative flex items-center justify-between gap-3">
-              <span>
-                <span className="block text-sm font-semibold">
-                  {source.name}
-                </span>
-                <span className="block text-[11px] text-chalk/50">
-                  {source.detail}
-                </span>
-              </span>
-              <span className="size-2 animate-pulse rounded-full bg-lime" />
-            </span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

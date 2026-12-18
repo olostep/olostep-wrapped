@@ -185,3 +185,16 @@ export async function runWorker(signal: AbortSignal, jobId?: string) {
   }
   await Promise.all(active);
 }
+
+// Development hot reload can add routes after instrumentation has run.
+export function ensureWorker() {
+  const globals = globalThis as { wrappedWorkerReady?: Promise<void> };
+  return (globals.wrappedWorkerReady ??= prepare()
+    .then(() => {
+      void runWorker(new AbortController().signal);
+    })
+    .catch((error: unknown) => {
+      delete globals.wrappedWorkerReady;
+      throw error;
+    }));
+}
