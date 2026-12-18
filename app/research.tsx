@@ -119,9 +119,9 @@ export function Research({
   return (
     <section
       aria-label="Company research"
-      className="w-full min-w-0 rounded-[32px] border border-white/15 bg-night/90 p-6 text-chalk shadow-2xl"
+      className="w-full min-w-0 rounded-2xl border border-gray-200 bg-beige p-6 text-gray-900 shadow-sm"
     >
-      <p className="break-all font-mono text-xs uppercase tracking-widest text-lime">
+      <p className="break-all font-mono text-xs uppercase tracking-widest text-brand">
         {run?.domain ?? domain}
       </p>
       <h2
@@ -137,7 +137,7 @@ export function Research({
       </h2>
       {error && (
         <button
-          className="mt-4 text-lime underline"
+          className="mt-4 text-brand underline"
           onClick={() => {
             setError("");
             setRetry((n) => n + 1);
@@ -147,18 +147,18 @@ export function Research({
         </button>
       )}
       {run?.reason && (
-        <p className="mt-3 text-sm text-chalk/80">{run.reason}</p>
+        <p className="mt-3 text-sm text-secondary">{run.reason}</p>
       )}
       {run?.cards.map((card, i) => (
-        <article key={i} className="mt-5 border-t border-white/15 pt-4">
-          <h3 className="font-display text-xl font-bold leading-tight text-lime">
+        <article key={i} className="mt-5 border-t border-gray-200 pt-4">
+          <h3 className="font-display text-xl leading-tight text-brand">
             {card.headline}
           </h3>
           <p className="my-2 text-sm">{card.copy}</p>
           {card.sources.map((url, k) => (
             <a
               key={k}
-              className="mr-3 break-all text-xs text-sky underline"
+              className="mr-3 break-all text-xs text-brand underline"
               href={url}
               target="_blank"
               rel="noopener noreferrer"
@@ -172,11 +172,11 @@ export function Research({
         <details open={!complete} className="mt-5">
           <summary className="cursor-pointer text-sm">
             {finished}/{tasks.length} tasks finished · {count} findings
-            <span className="block text-xs text-chalk/75">
+            <span className="block text-xs text-secondary">
               {run.pages} distinct pages across {run.sites} sites
             </span>
           </summary>
-          <ul className="mt-3 divide-y divide-white/10">
+          <ul className="mt-3 divide-y divide-black/10">
             {tasks.map((t) => (
               <li key={t.id} className="py-2.5">
                 <div className="flex items-center justify-between gap-2">
@@ -190,23 +190,23 @@ export function Research({
                     {t.agent}
                   </strong>
                   <span
-                    className={`text-xs ${t.status === "failed" ? "text-pink" : t.status === "running" ? "animate-pulse text-lime" : "text-chalk/75"}`}
+                    className={`text-xs ${t.status === "failed" ? "text-red-700" : t.status === "running" ? "motion-safe:animate-pulse text-brand" : "text-secondary"}`}
                   >
                     {t.status}
                   </span>
                 </div>
                 {t.question && (
-                  <p className="break-words text-xs text-chalk/75">
+                  <p className="break-words text-xs text-secondary">
                     {t.question}
                   </p>
                 )}
                 {t.status === "done" && t.agent !== "editor" && (
-                  <p className="text-xs text-chalk/65">
+                  <p className="text-xs text-secondary">
                     {t.sources} pages · {t.findings} findings
                   </p>
                 )}
                 {t.agent === "discovery" && t.status === "running" && (
-                  <p className="text-xs text-chalk/70">
+                  <p className="text-xs text-secondary">
                     Google search · Website scrape · Web research
                   </p>
                 )}

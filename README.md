@@ -6,13 +6,13 @@ The audience is founders of seed through Series D startups, mainly in New York a
 
 ## Flow
 
-The landing page is that step. The only input is the company domain. Next to the field, a phone plays a sample wrapped story (team growth, what shipped, the site in January and December, a share card). The domain you type shows up in it as you type. A light in the field turns green, with a burst, once the domain has an A record (checked by `/api/dns`), and red when it doesn't. Submitting starts the pipeline on the landing page. Live progress shows tasks, follow-ups, findings and distinct pages and hostnames across completed reports. The finished recap includes source links. Refresh the job URL to resume viewing it. A link can name the site: `/?domain=acme.com` (a full URL works too) fills the field and starts right away. The look is dark with loud color: lime, pink, violet and orange, Bricolage Grotesque for display type, and CSS-only animation that turns off under `prefers-reduced-motion`. From that domain we look up the company, the founders, and what they shipped this year, then generate a wrapped.
+Enter a company domain to personalize the sample story (team growth, what shipped, the site in January and December, and a share card). Tap through the cards or pause autoplay. With reduced motion enabled, the story starts paused and the crossing banners stay still. The field checks for an A record through `/api/dns` and shows a green or red light. Submitting starts research on the landing page. Live progress shows tasks, follow-ups, findings and distinct pages and hostnames across completed reports. The finished recap includes source links. Refresh the job URL to resume viewing it. A link like `/?domain=acme.com` (a full URL works too) fills the field and starts research automatically.
 
 The post should read like something a founder would actually write: "hey, we've done this and this, our team has grown 10x, 30 new products." The numbers and the claims come from the public record for that company, not from a fixed template.
 
-## Concept tabs
+## Concept switcher
 
-Tabs at the top of the landing page hold concepts we are exploring. **Ad Transparency** takes a domain and shows its ads from Google's Ads Transparency Center (Search, YouTube, Maps, Play, Shopping; US region; the latest 100 per platform), via the Olostep `@olostep/google-ads-transparency` parser through `/api/ads`. Each lookup costs about 150 Olostep credits.
+Use the Wrapped dropdown next to the Olostep logo to switch concepts. **Ad Transparency** takes a domain and shows its ads from Google's Ads Transparency Center (Search, YouTube, Maps, Play, Shopping; US region; the latest 100 per platform), via the Olostep `@olostep/google-ads-transparency` parser through `/api/ads`. Each lookup costs about 150 Olostep credits.
 
 ## What it pulls
 

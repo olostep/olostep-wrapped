@@ -75,7 +75,7 @@ export default function AdTransparency({
 
   return (
     <main className="flex-1 py-10">
-      <h1 className="font-display text-[2.4rem] leading-[0.95] font-extrabold tracking-[-0.04em] sm:text-[3.6rem]">
+      <h1 className="font-display text-[2.4rem] leading-[0.95] tracking-[-0.04em] sm:text-[3.6rem]">
         Every ad they run on Google.
       </h1>
       <p className="mt-4 max-w-xl text-mute">
@@ -97,12 +97,12 @@ export default function AdTransparency({
           placeholder="hubspot.com"
           autoComplete="off"
           spellCheck={false}
-          className="min-w-0 flex-1 rounded-full border border-white/15 bg-white/5 px-5 py-3 font-mono text-chalk outline-none placeholder:text-mute focus:border-lime"
+          className="min-w-0 flex-1 rounded-full border border-gray-200 bg-white px-5 py-3 font-mono text-gray-900 outline-none placeholder:text-mute focus:border-brand"
         />
         <button
           type="submit"
           disabled={state.status === "loading"}
-          className="rounded-full bg-lime px-6 py-3 font-bold text-void transition-opacity disabled:opacity-60"
+          className="rounded-full bg-brand px-6 py-3 text-white transition-opacity disabled:opacity-60"
         >
           {state.status === "loading" ? "Looking…" : "Find ads"}
         </button>
@@ -112,7 +112,7 @@ export default function AdTransparency({
         {state.status === "loading" &&
           `Checking 5 Google platforms for ${state.domain}. About 10 seconds.`}
         {state.status === "error" && (
-          <span className="text-pink">{state.message}</span>
+          <span className="text-red-700">{state.message}</span>
         )}
         {state.status === "done" &&
           `${state.platforms.reduce((n, p) => n + p.total, 0).toLocaleString("en-US")} ads found for ${state.domain}.`}
@@ -129,8 +129,8 @@ export default function AdTransparency({
                 onClick={() => setPlatform(p.platform)}
                 className={`rounded-full border px-4 py-2 text-sm transition-colors ${
                   p.platform === platform
-                    ? "border-lime bg-lime/10 text-chalk"
-                    : "border-white/10 bg-white/5 text-chalk/70 hover:text-chalk"
+                    ? "border-brand bg-brand/10 text-gray-900"
+                    : "border-gray-200 bg-white text-secondary hover:text-brand"
                 }`}
               >
                 {p.name}{" "}
@@ -144,7 +144,7 @@ export default function AdTransparency({
           {shown && (
             <section className="mt-6" aria-label={`${shown.name} ads`}>
               {shown.error ? (
-                <p className="text-pink">{shown.error}</p>
+                <p className="text-red-700">{shown.error}</p>
               ) : shown.ads.length === 0 ? (
                 <p className="text-mute">
                   No ads found on {shown.name}. Google sometimes answers empty,
@@ -162,7 +162,7 @@ export default function AdTransparency({
                     {shown.ads.map((ad) => (
                       <li
                         key={ad.id}
-                        className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-night"
+                        className="flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-beige"
                       >
                         <div className="h-56 overflow-hidden bg-white">
                           {ad.image ? (
@@ -176,7 +176,7 @@ export default function AdTransparency({
                               className="w-full"
                             />
                           ) : (
-                            <span className="grid h-full place-items-center font-mono text-xs tracking-[0.14em] text-void/60 uppercase">
+                            <span className="grid h-full place-items-center font-mono text-xs tracking-[0.14em] text-secondary uppercase">
                               {ad.format} ad, no preview
                             </span>
                           )}
@@ -195,7 +195,7 @@ export default function AdTransparency({
                               href={ad.details}
                               target="_blank"
                               rel="noreferrer"
-                              className="mt-auto pt-2 text-lime hover:underline"
+                              className="mt-auto pt-2 text-brand hover:underline"
                             >
                               View on Google ↗
                             </a>
