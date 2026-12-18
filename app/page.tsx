@@ -366,21 +366,10 @@ function ExperimentsBar({
   );
 }
 
-function subscribeToMotion(notify: () => void) {
-  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-  media.addEventListener("change", notify);
-  return () => media.removeEventListener("change", notify);
-}
-
 function StoryPreview({ domain }: { domain: string }) {
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState<boolean | null>(null);
-  const reduced = useSyncExternalStore(
-    subscribeToMotion,
-    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    () => true,
-  );
-  const playing = !(paused ?? reduced);
+  const [paused, setPaused] = useState(false);
+  const playing = !paused;
   const slide = SLIDES[index] ?? "intro";
 
   function step(direction: number) {

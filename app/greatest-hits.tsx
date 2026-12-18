@@ -127,14 +127,12 @@ export default function GreatestHits({
     setError("");
     setTyped(next);
     history.replaceState(null, "", "/?exp=hits");
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setPlaying({
       domain: next,
       resume: "",
       attempt: (playing?.attempt ?? 0) + 1,
     });
     setCovered(false);
-    if (calm) return;
     setIntro({
       domain: next,
       from:

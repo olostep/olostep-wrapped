@@ -186,27 +186,3 @@ export function Stage({
     </div>
   );
 }
-
-/** Reduced motion: the words fade in on white, rest, and fade out. Nothing moves. */
-export default function Calm({ domain, onDone }: SplashProps) {
-  const ref = useScene((root) => {
-    gsap
-      .timeline({ onComplete: onDone })
-      .from(root, { opacity: 0, duration: 0.5, ease: "none" })
-      .from(".sl-calm", { opacity: 0, duration: 0.6, ease: "none" })
-      .to(root, { opacity: 0, duration: 0.6, ease: "none" }, "+=1.4");
-  });
-  return (
-    <Stage sceneRef={ref} domain={domain} className="bg-white">
-      <p
-        className="sl-calm font-display text-[#0a2540]"
-        style={{ fontSize: fit(domain, "6rem") }}
-      >
-        {domain}
-        <span className="mt-[0.5em] block text-[0.4em] tracking-[-0.02em] text-brand">
-          2026, wrapped.
-        </span>
-      </p>
-    </Stage>
-  );
-}

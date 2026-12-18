@@ -295,7 +295,7 @@ export function Research({
                     {t.agent}
                   </strong>
                   <span
-                    className={`text-xs ${t.status === "failed" ? "text-red-700" : t.status === "running" ? "motion-safe:animate-pulse text-brand" : "text-secondary"}`}
+                    className={`text-xs ${t.status === "failed" ? "text-red-700" : t.status === "running" ? "animate-pulse text-brand" : "text-secondary"}`}
                   >
                     {t.status}
                   </span>

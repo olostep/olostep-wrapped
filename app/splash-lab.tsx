@@ -4,15 +4,10 @@
 // Each plays over the page for 3 to 5 s, then hands back. Each lives in app/splashes/ and
 // loads on first click, so GSAP and WebGL stay out of the other experiments' bundles.
 import dynamic from "next/dynamic";
-import {
-  type ComponentType,
-  type MouseEvent,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { type ComponentType, type MouseEvent, useState } from "react";
 
 import { isDomain, normalizeDomain } from "../lib/domain";
-import Calm, { type SplashProps } from "./splashes/kit";
+import { type SplashProps } from "./splashes/kit";
 
 type Splash = {
   id: string;
@@ -95,12 +90,6 @@ const SPLASHES: Splash[] = [
   },
 ];
 
-function subscribeToMotion(notify: () => void) {
-  const media = matchMedia("(prefers-reduced-motion: reduce)");
-  media.addEventListener("change", notify);
-  return () => media.removeEventListener("change", notify);
-}
-
 export default function SplashLab({
   initialDomain,
 }: {
@@ -112,11 +101,6 @@ export default function SplashLab({
     origin: SplashProps["origin"];
     n: number;
   } | null>(null);
-  const reduced = useSyncExternalStore(
-    subscribeToMotion,
-    () => matchMedia("(prefers-reduced-motion: reduce)").matches,
-    () => false,
-  );
   const domain = isDomain(normalizeDomain(raw))
     ? normalizeDomain(raw)
     : "yourcompany.com";
@@ -135,7 +119,7 @@ export default function SplashLab({
     }));
   }
 
-  const Scene = reduced ? Calm : playing?.splash.Scene;
+  const Scene = playing?.splash.Scene;
 
   return (
     <main className="page-width min-h-dvh py-12 sm:py-16">

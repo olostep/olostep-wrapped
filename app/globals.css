@@ -189,7 +189,7 @@ a:focus-visible {
   gap: 1em;
   padding: 0.55em 1em 0.55em 0;
 }
-@media (prefers-reduced-motion: no-preference) {
+@media all {
   html {
     scroll-behavior: smooth;
   }
@@ -336,17 +336,8 @@ a:focus-visible {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .domain-box[data-dns="ok"],
-  .domain-box[data-dns="ok"]::after,
-  .gh-box[data-dns="ok"],
-  .gh-box[data-dns="ok"]::after {
-    animation: none;
-  }
-}
-
 /* Greatest Hits' search box (app/greatest-hits.tsx): the same live-domain signals. */
-@media (prefers-reduced-motion: no-preference) {
+@media all {
   .gh-box[data-dns="ok"] {
     animation: dns-hum 3.2s ease-in-out infinite;
   }
@@ -413,7 +404,7 @@ a:focus-visible {
 .gh-dots::after {
   content: "…";
 }
-@media (prefers-reduced-motion: no-preference) {
+@media all {
   .gh-drop {
     animation: gh-drop 0.9s cubic-bezier(0.2, 1.1, 0.3, 1) both;
   }
@@ -629,12 +620,7 @@ a:focus-visible {
     }
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .gh-eq {
-    height: 60%;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
+@media all {
   .gh-nudge {
     animation: gh-nudge 1.6s ease-in-out infinite;
   }
@@ -795,7 +781,7 @@ a:focus-visible {
 .hp-tear {
   display: none;
 }
-@media (prefers-reduced-motion: no-preference) {
+@media all {
   .hp-tear {
     display: block;
     animation: hp-tear 0.9s cubic-bezier(0.5, 0, 0.6, 1) 0.35s forwards;
@@ -985,11 +971,6 @@ a:focus-visible {
   place-items: center;
   overflow: hidden;
   pointer-events: none;
-}
-.sl-calm {
-  text-align: center;
-  line-height: 1;
-  letter-spacing: -0.045em;
 }
 
 /* ---------- Greatest Hits: brand skin, pressing intro, story (app/press-intro.tsx, app/hits-story.tsx) ---------- */
@@ -1267,7 +1248,7 @@ a:focus-visible {
   transition-delay: 0s;
   transition-duration: 0.25s;
 }
-@media (prefers-reduced-motion: no-preference) {
+@media all {
   .ghx-spin {
     animation: gh-spin 1.7s linear infinite;
   }
@@ -1499,7 +1480,7 @@ a:focus-visible {
 .ghs-fill {
   width: 100%;
 }
-@media (prefers-reduced-motion: no-preference) {
+@media all {
   .ghs-enter {
     animation: ghs-wipe 0.85s cubic-bezier(0.7, 0, 0.2, 1) both;
   }
@@ -1690,11 +1671,4 @@ a:focus-visible {
 }
 .goo-back:hover {
   background: #f0f6ff;
-}
-@media (prefers-reduced-motion: reduce) {
-  .goo,
-  .goo * {
-    animation-duration: 0.01s !important;
-    animation-delay: 0s !important;
-  }
 }
