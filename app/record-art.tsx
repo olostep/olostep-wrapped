@@ -2,7 +2,7 @@
 
 // The record itself, shared by the turntable and the full-screen pressing intro:
 // the sleeve (a generated pattern, or the company's own branding) and the disc.
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import type { BrandTheme } from "./brand-theme";
 
@@ -83,13 +83,13 @@ export function Stencil({
 }
 
 function titleSize(text: string) {
-  return text.length > 22
+  // Long names wrap to two lines, so they can stay big.
+  const longest = Math.max(...text.split(/\s+/).map((w) => w.length));
+  return text.length > 26 || longest > 13
     ? "7cqw"
-    : text.length > 15
-      ? "9.5cqw"
-      : text.length > 10
-        ? "11.5cqw"
-        : "15cqw";
+    : text.length > 10
+      ? "9cqw"
+      : "13cqw";
 }
 
 export function Cover({
@@ -143,7 +143,7 @@ export function Cover({
         style={{ background: ink, color: bg }}
       >
         <p
-          className="min-w-0 truncate font-poster leading-none uppercase"
+          className="line-clamp-2 min-w-0 font-poster leading-[0.92] uppercase"
           style={{ fontSize: titleSize(title) }}
         >
           {title}
@@ -166,8 +166,8 @@ export function Cover({
  */
 function BrandArt({ theme, domain }: { theme: BrandTheme; domain: string }) {
   const variant = hash(domain) % 2;
-  const mark = theme.logo ?? theme.icon;
-  if (!mark && theme.image) return <Duotone theme={theme} />;
+  if (!theme.logo && !theme.iconArt && theme.image)
+    return <Duotone theme={theme} />;
   return (
     <div className="absolute inset-x-0 top-0 h-[74%] overflow-hidden">
       <svg
@@ -211,19 +211,70 @@ function BrandArt({ theme, domain }: { theme: BrandTheme; domain: string }) {
           </g>
         )}
       </svg>
-      {mark && (
+      <Mark theme={theme} />
+    </div>
+  );
+}
+
+/** The brand's mark on the sleeve, drawn so it stays crisp and readable. */
+function Mark({ theme }: { theme: BrandTheme }) {
+  if (theme.logo && theme.stencil)
+    return (
+      <Stencil
+        src={theme.logo}
+        color={theme.ink}
+        position="left center"
+        className="absolute top-[22%] -left-[4%] h-[48%] w-[118%] -rotate-[7deg]"
+      />
+    );
+  if (theme.logo)
+    return (
+      <Card>
         <Stencil
-          src={mark}
+          src={theme.logo}
           color={theme.ink}
-          stencil={theme.logo ? theme.stencil : false}
-          position="left center"
-          className={
-            theme.logo
-              ? "absolute top-[22%] -left-[4%] h-[48%] w-[118%] -rotate-[7deg]"
-              : "absolute top-[18%] left-[8%] size-[56%] rounded-[22%] shadow-[0_2cqw_6cqw_-2cqw_rgba(0,0,0,0.5)]"
-          }
+          stencil={false}
+          className="size-full"
         />
-      )}
+      </Card>
+    );
+  if (theme.icon && theme.iconArt === "stencil")
+    return (
+      <Stencil
+        src={theme.icon}
+        color={theme.ink}
+        className="absolute top-[10%] left-[6%] h-[78%] w-[60%] -rotate-[6deg]"
+        position="left center"
+      />
+    );
+  if (theme.icon && theme.iconArt === "card")
+    return (
+      <Card square>
+        <Stencil
+          src={theme.icon}
+          color={theme.ink}
+          stencil={false}
+          className="size-full"
+        />
+      </Card>
+    );
+  // No usable mark: the name itself is the artwork.
+  return (
+    <p
+      className="absolute top-[14%] -left-[2%] w-[130%] -rotate-[7deg] font-poster text-[30cqw] leading-[0.8] break-words uppercase"
+      style={{ color: theme.ink }}
+    >
+      {theme.brand.name}
+    </p>
+  );
+}
+
+function Card({ children, square }: { children: ReactNode; square?: boolean }) {
+  return (
+    <div
+      className={`absolute top-[16%] left-[7%] -rotate-[5deg] bg-[#fbf8f1] shadow-[0_2cqw_5cqw_-1cqw_rgba(0,0,0,0.45)] ${square ? "size-[48%] rounded-[12%] p-[5%]" : "h-[38%] w-[64%] rounded-[3cqw] px-[6%] py-[5%]"}`}
+    >
+      {children}
     </div>
   );
 }

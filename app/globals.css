@@ -1688,7 +1688,7 @@ a:focus-visible {
 }
 .ghs[data-layout="paper"] {
   color: var(--color-wax);
-  --ox: calc(100% - var(--D) * 0.4);
+  --ox: calc(100% - var(--D) * 0.22);
   --oy: 50%;
 }
 .ghs-hud {
@@ -1706,6 +1706,8 @@ a:focus-visible {
 .ghs-scene {
   position: absolute;
   inset: 0;
+  /* Its own layer: the outgoing scene's text never paints over the incoming one. */
+  isolation: isolate;
   display: flex;
   align-items: center;
   padding: 6.5rem 6vw 6rem;
@@ -1726,7 +1728,7 @@ a:focus-visible {
 .ghs-body {
   position: relative;
   z-index: 2;
-  width: min(58vw, 960px);
+  width: min(56vw, 960px);
   max-height: 100%;
 }
 .ghs-title {
@@ -1788,7 +1790,7 @@ a:focus-visible {
   top: calc(100% - var(--D) * 0.58);
 }
 .ghs[data-layout="paper"] .ghs-disc {
-  left: calc(100% - var(--D) * 0.9);
+  left: calc(100% - var(--D) * 0.72);
 }
 .ghs-cta {
   cursor: pointer;

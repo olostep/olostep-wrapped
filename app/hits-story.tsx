@@ -144,6 +144,12 @@ export default function HitsStory({
     setPrev(shown.current);
     shown.current = { track, layout, at };
   }, [track, layout, at]);
+  // Drop it once the wipe is over, even if animations don't run (background tab, reduced motion).
+  useEffect(() => {
+    if (!prev) return;
+    const id = setTimeout(() => setPrev(null), 900);
+    return () => clearTimeout(id);
+  }, [prev]);
 
   function go(next: number) {
     setIndex(Math.max(0, Math.min(tracks.length - 1, next)));
@@ -218,7 +224,6 @@ export default function HitsStory({
         retry={retry}
         onExit={onExit}
         onReplay={() => go(0)}
-        onShown={() => setPrev(null)}
       />
 
       {/* One disc across every scene: it glides to each layout's spot. */}
@@ -484,7 +489,6 @@ function Scene({
   retry,
   onExit,
   onReplay,
-  onShown,
   static: still,
 }: {
   track: Track;
@@ -498,7 +502,6 @@ function Scene({
   retry: () => void;
   onExit: () => void;
   onReplay: () => void;
-  onShown?: () => void;
   static?: boolean;
 }) {
   const number = String(at + 1).padStart(2, "0");
@@ -506,9 +509,6 @@ function Scene({
   return (
     <section
       className={`ghs-scene ghs-${layout} ${still ? "" : "ghs-enter"}`}
-      onAnimationEnd={(event) => {
-        if (event.target === event.currentTarget) onShown?.();
-      }}
       aria-live={still ? undefined : "polite"}
     >
       <span aria-hidden className="ghs-number font-poster">

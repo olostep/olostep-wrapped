@@ -291,7 +291,19 @@ function Landing({
             <h1 className="mt-5 font-poster text-[clamp(3.4rem,6.6vw,6.4rem)] leading-[0.86] tracking-[-0.01em] uppercase">
               <Line key={name ?? "you"} delayMs={80}>
                 {name ? (
-                  <span className="break-words">{name}&apos;s</span>
+                  <span
+                    className="block break-words"
+                    style={{
+                      fontSize:
+                        name.length > 14
+                          ? "0.62em"
+                          : name.length > 9
+                            ? "0.8em"
+                            : undefined,
+                    }}
+                  >
+                    {name}&apos;s
+                  </span>
                 ) : (
                   <>Your startup&apos;s</>
                 )}

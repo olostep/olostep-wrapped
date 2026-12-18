@@ -27,6 +27,8 @@ export type BrandTheme = {
   image: string | null;
   /** The logo has a transparent background, so it can be cut as a stencil. */
   stencil: boolean;
+  /** How the icon can be drawn big: as a stencil, on a card, or not at all (too small). */
+  iconArt: "stencil" | "card" | null;
   vinylName: string;
   key: string;
   bpm: number;
@@ -142,10 +144,15 @@ export function proxied(url: string | null) {
     : `/api/brand/image?u=${encodeURIComponent(url)}`;
 }
 
-type Sample = { colors: string[]; transparent: boolean; ok: boolean };
+type Sample = {
+  colors: string[];
+  transparent: boolean;
+  ok: boolean;
+  size: number;
+};
 
 function sample(src: string | null, ms = 2500): Promise<Sample> {
-  const empty = { colors: [], transparent: true, ok: false };
+  const empty = { colors: [], transparent: true, ok: false, size: 0 };
   if (!src) return Promise.resolve(empty);
   return new Promise((resolve) => {
     const img = new window.Image();
@@ -193,13 +200,23 @@ function sample(src: string | null, ms = 2500): Promise<Sample> {
           .filter((c) => vivid(c.color))
           .sort((a, b) => b.count - a.count)
           .map((c) => c.color);
-        resolve({ colors, transparent: corner < 4 * 60, ok: true });
+        resolve({
+          colors,
+          transparent: corner < 4 * 60,
+          ok: true,
+          size: img.naturalWidth,
+        });
       } catch {
         resolve(empty);
       }
     };
     img.src = src;
   });
+}
+
+function iconArt(icon: Sample): BrandTheme["iconArt"] {
+  if (!icon.ok || icon.size < 96) return null;
+  return icon.transparent ? "stencil" : "card";
 }
 
 /* ---------- Naming ---------- */
@@ -266,6 +283,7 @@ export function themeFor(brand: Brand, icon: Sample, logo: Sample): BrandTheme {
       icon: proxied(brand.icon),
       image: brand.image ? proxied(brand.image) : null,
       stencil: logo.transparent,
+      iconArt: iconArt(icon),
       vinylName: nameFor(sleeve, true, darkSite),
       key: `${NOTES[h % 12]} minor`,
       bpm: 92 + (h % 30),
@@ -274,7 +292,8 @@ export function themeFor(brand: Brand, icon: Sample, logo: Sample): BrandTheme {
 
   const p = hsl(primary);
   const secondary =
-    [...icon.colors.slice(1), ...logo.colors, ...brand.colors].find(
+    // Only the brand's own marks: site CSS is full of sale badges and alerts.
+    [...icon.colors.slice(1), ...logo.colors].find(
       (c) => hueGap(c, primary) > 35,
     ) ?? null;
   const bg = fromHsl({ h: p.h, s: Math.min(p.s, 0.4), l: 0.055 });
@@ -284,7 +303,11 @@ export function themeFor(brand: Brand, icon: Sample, logo: Sample): BrandTheme {
       ? secondary
       : fromHsl({ ...p, l: p.l > 0.5 ? p.l - 0.32 : Math.min(0.9, p.l + 0.3) });
   const acid = readableOn(primary, bg, 6);
-  const tomato = readableOn(secondary ?? accent, bg, 5);
+  const tomato = readableOn(
+    secondary ?? fromHsl({ ...p, h: (p.h + 24) % 360, l: 0.62 }),
+    bg,
+    5,
+  );
   return {
     brand,
     mono,
@@ -295,12 +318,13 @@ export function themeFor(brand: Brand, icon: Sample, logo: Sample): BrandTheme {
     bg,
     acid,
     tomato,
-    sun: readableOn(fromHsl({ ...p, h: (p.h + 40) % 360 }), bg, 7),
+    sun: readableOn(fromHsl({ ...p, h: (p.h + 340) % 360 }), bg, 7),
     cream: fromHsl({ h: p.h, s: 0.3, l: 0.93 }),
     logo: proxied(brand.logo),
     icon: proxied(brand.icon),
     image: brand.image ? proxied(brand.image) : null,
     stencil: logo.transparent,
+    iconArt: iconArt(icon),
     vinylName: nameFor(primary, false, true),
     key: `${NOTES[Math.round(p.h / 30) % 12]} ${p.l < 0.45 ? "minor" : "major"}`,
     bpm: 92 + (h % 30),
