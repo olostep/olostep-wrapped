@@ -113,28 +113,20 @@ export default function Home() {
 
   return (
     <div className="overflow-x-clip">
-      <header className="sticky top-0 z-20 bg-white/80 backdrop-blur-sm">
-        <div className="page-width flex h-[57px] items-center justify-between md:h-[66px]">
+      <header className="sticky top-0 z-20 h-[57px] border-b border-black/8 bg-white/80 backdrop-blur-sm md:h-[66px]">
+        <div className="page-width flex h-full items-center justify-between">
           <div className="flex items-center gap-2.5 sm:gap-4">
             <Wordmark className="w-20 sm:w-25" />
             <span className="border-l border-black/20 pl-2.5 font-display text-base tracking-tight sm:pl-4 sm:text-lg">
               Wrapped
             </span>
           </div>
-          <nav className="flex items-center gap-6 text-sm">
-            <a
-              href="#inside"
-              className="inline-flex h-8 items-center rounded-full border border-gray-200 bg-white px-3 transition-colors hover:bg-beige sm:px-4"
-            >
-              What’s inside
-            </a>
-            <a
-              href="https://www.olostep.com"
-              className="hidden items-center gap-1.5 hover:text-brand sm:flex"
-            >
-              Olostep.com <Arrow className="size-4 -rotate-45" />
-            </a>
-          </nav>
+          <a
+            href="#inside"
+            className="inline-flex h-8 items-center rounded-full border border-gray-200 bg-white px-3 text-sm transition-colors hover:bg-beige sm:px-4"
+          >
+            What’s inside
+          </a>
         </div>
       </header>
       <main>
