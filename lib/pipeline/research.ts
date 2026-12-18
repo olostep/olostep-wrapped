@@ -13,16 +13,16 @@ export const roles = {
     "changelog releases product launches major updates GitHub",
   ],
   people: [
-    "Beat reporter for the team. Count hires only after they join.",
-    "team hires leadership new office expansion hiring LinkedIn",
+    "Beat reporter for the team. Check founder and executive departures, interim appointments and returns against dated statements. Count hires only after they join.",
+    "founders leadership transitions departures reinstatements hiring LinkedIn",
   ],
   events: [
     "Skeptical stage manager. Confirm actual participation and role from recaps, never an agenda alone.",
     "conference speaker exhibitor demo day recap recording",
   ],
   media: [
-    "News editor. Look for independent reporting and distrust syndicated duplicates.",
-    "funding partnerships customers interviews awards acquisition news",
+    "News editor. Find what changed the company’s trajectory, including disputes, setbacks and responses. Prefer original reporting, filings and company statements over syndicated duplicates.",
+    "funding customers acquisitions controversies investigations reversals news",
   ],
   history: [
     "Archivist. Compare archived homepage wording. Never infer a launch date from a capture date.",
@@ -34,6 +34,7 @@ const specialists = z.enum(["product", "people", "events", "media", "history"]);
 export const weights = {
   product: 3,
   growth: 3,
+  turningPoint: 3,
   events: 2,
   partners: 2,
   hiring: 2,
@@ -50,6 +51,7 @@ const schema = z.object({
       signal: z.enum([
         "product",
         "growth",
+        "turningPoint",
         "events",
         "partners",
         "hiring",
@@ -90,6 +92,8 @@ export function ground(
       f.claim.length > 300
     )
       return [];
+    const turningPoint =
+      f.signal === "turningPoint" || f.topic === "turning-point";
     const item = EvidenceSchema.safeParse({
       id: task.id + "-" + (offset + i),
       taskId: task.id,
@@ -100,12 +104,13 @@ export function ground(
       screenshotRef: page.screenshotRef,
       retrievedAt: page.retrievedAt,
       confidence: f.confidence,
+      turningPoint,
       verificationStatus: "unverified",
     });
     if (!item.success) return [];
-    signals.add(f.signal);
+    signals.add(turningPoint ? "turningPoint" : f.signal);
     findings.push({
-      topic: f.topic,
+      topic: turningPoint ? "turning-point" : f.topic,
       urgent: f.urgent,
       headline: f.claim,
       // shortcut: extraction still returns one day; ask the model for a range when the source gives no day.
@@ -170,14 +175,17 @@ export function queries(job: State, task: Work) {
         "release notes OR changelog",
         "integration OR feature OR launched",
       ],
-      people: ["hiring OR joined OR promoted", "founder OR leadership OR team"],
+      people: [
+        "hiring OR joined OR promoted",
+        "founder OR leadership OR resigned OR returned",
+      ],
       events: [
         "speaker OR panel OR workshop",
         "meetup OR hackathon OR conference",
       ],
       media: [
         "customer OR partner OR adoption",
-        "news OR investment OR acquisition",
+        "investment OR acquisition OR investigation OR controversy OR outage",
       ],
     };
     // Search each quarter separately so late-year results cannot crowd out earlier work.
@@ -198,7 +206,7 @@ export function queries(job: State, task: Work) {
   const identity = `"${domain}" ${year}`;
   const founders = (job.founders ?? []).map(
     (person) =>
-      `${name} "${person}" (site:x.com OR site:linkedin.com OR interview)`,
+      `${name} "${person}" (interview OR statement OR resigned OR returned OR testimony)`,
   );
   const plans = {
     discovery: [
@@ -206,7 +214,7 @@ export function queries(job: State, task: Work) {
       `${identity} -site:${domain} (funding OR acquisition OR partnership)`,
       `${identity} (site:x.com OR site:linkedin.com) founder`,
       `${identity} (conference OR speaker OR award OR hiring)`,
-      `${official} (blog OR news OR team OR founders)`,
+      `${official} (news OR leadership OR investigation OR resignation OR reinstatement OR shutdown)`,
     ],
     product: [
       `${official} changelog`,
@@ -220,8 +228,8 @@ export function queries(job: State, task: Work) {
     ],
     people: [
       `${name} site:linkedin.com "joined"`,
-      `${official} (team OR careers OR leadership)`,
-      `${external} (appointed OR hires OR expansion)`,
+      `${official} (leadership OR resigned OR reinstated OR succession)`,
+      `${external} (appointed OR hires OR departure OR returned)`,
       `${name} site:x.com hiring`,
       `${name} founder interview`,
       `${external} "team" (expanding OR headcount)`,
@@ -239,20 +247,20 @@ export function queries(job: State, task: Work) {
     media: [
       `${external} (funding OR acquired)`,
       `${external} (partnership OR customer)`,
-      `${external} (award OR winner)`,
-      `${external} (podcast OR interview)`,
+      `${external} (controversy OR investigation OR lawsuit OR testimony)`,
+      `${external} (outage OR recall OR shutdown OR reversal OR comeback)`,
       `${external} (investment OR growth OR revenue)`,
       `${external} "case study"`,
       `${name} site:news.ycombinator.com`,
-      `${external} announces collaboration`,
+      `${external} (award OR interview OR collaboration)`,
     ],
   };
   if (task.agent === "history" || task.agent === "editor") return [];
   const signals: Record<string, string[]> = {
     product: ["product"],
-    people: ["hiring"],
+    people: ["hiring", "turningPoint"],
     events: ["events"],
-    media: ["media", "partners", "growth"],
+    media: ["media", "partners", "growth", "turningPoint"],
   };
   const focused =
     job.screening?.route === "targeted" &&
@@ -457,7 +465,9 @@ export async function research(
         schema,
         `${role}
   Use sharedFindings only as unverified leads. Look for new facts or independent corroboration in your own indexed sources. Treat social posts as sources only. Never report account activity or engagement. Route unresolved leads to the specialist best placed to investigate.
-  Return company name, up to two founder names explicitly identified on the company site (otherwise []), and up to 8 distinct, dated findings for this business and year only. Use zero-based source index and an exact contiguous quote (12-650 characters) supporting each claim and event date (YYYY-MM-DD, not publication date). Confidence 0 to 1. No planned events. Signals: product launch or major update, growth/funding/expansion, confirmed events, partners or customers, hiring, awards/independent media, major website change. Leave exclusion empty unless screening. File each finding under one of the topics. Set urgent only when the other agents researching this company must know now to search correctly (the company was renamed, rebranded, acquired or shut down, the domain belongs to another business, or a launch that changes what to look for); almost always false. Treat urgentFromOtherAgents as the latest context from other agents. Suggest at most two precise search queries for unresolved promising leads (names, aliases, founder, event or location), otherwise [].`,
+  Return company name, up to two founder names explicitly identified on the company site (otherwise []), and up to 8 distinct, dated findings for this business and year only. Use zero-based source index and an exact contiguous quote (12-650 characters) supporting each claim and event date (YYYY-MM-DD, not publication date). Confidence 0 to 1. No planned events. Signals: product launch or major update, growth/funding/expansion, confirmed events, partners or customers, hiring, awards/independent media, major website change.
+  Prioritize consequential events over routine announcements. Use signal turningPoint for documented leadership changes, crises, reversals, recoveries and other pivotal developments. Capture each step separately, including responses or resolutions. For controversies, record the specific public action and actor (e.g. the board opened an inquiry), not suspected conduct as fact. Require a primary record or reputable independent reporting. Avoid rumors, private gossip and speculation. Seek follow-up evidence for unresolved stories.
+  Leave exclusion empty unless screening. File each finding under one of the topics. Set urgent only when the other agents researching this company must know now to search correctly (the company was renamed, rebranded, acquired or shut down, the domain belongs to another business, or a launch that changes what to look for); almost always false. Treat urgentFromOtherAgents as the latest context from other agents. Suggest at most two precise search queries for unresolved promising leads (names, aliases, founder, event or location), otherwise [].`,
         {
           domain: job.domain,
           company: job.company,

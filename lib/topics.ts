@@ -9,6 +9,8 @@ export const TOPICS = {
   partnership: "Partners, integrations and announced customers",
   event: "Conferences, talks, meetups, hackathons and demo days",
   advertising: "What the company advertised, where and when",
+  "turning-point":
+    "Leadership changes, disputes, inquiries, setbacks, reversals and comebacks",
   progress: "Anything else that shows progress: funding, press, awards",
 } as const;
 export type Topic = keyof typeof TOPICS;

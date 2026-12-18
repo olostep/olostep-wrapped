@@ -74,6 +74,8 @@ export const EvidenceSchema = z
     retrievedAt: z.iso.datetime(),
     /** 0..1. Prioritizes review; it never replaces verification. */
     confidence: z.number().min(0).max(1),
+    /** A potential turning point gets a chance at review, not automatic inclusion. */
+    turningPoint: z.boolean().optional(),
     verificationStatus: VerificationStatusSchema,
   })
   .refine((e) => e.quote !== null || e.screenshotRef !== null, {
@@ -85,6 +87,8 @@ export const BeatSchema = z.enum([
   "move",
   "repeat",
   "twist",
+  "setback",
+  "comeback",
   "impact",
   "milestone",
 ]);

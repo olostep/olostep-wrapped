@@ -25,6 +25,29 @@ test("the pressing follows dated events, then reprises a connected pair and clos
   });
 });
 
+test("a leadership reversal and its resolution stay together on the cover", () => {
+  const cards = (
+    [
+      ["move", "Launch"],
+      ["setback", "CEO resigns"],
+      ["comeback", "Board reinstates CEO"],
+      ["milestone", "Earnings"],
+    ] as const
+  ).map(([beat, headline], i) => ({
+    beat,
+    headline,
+    copy: headline,
+    eventDate: `2026-11-0${i + 1}`,
+    sources: [`https://example.com/news/${i}`],
+  }));
+  const tracks = tracksFor("Example", "", { ...sampleRun, cards });
+  expect(tracks.slice(2, 4).map((track) => track.label)).toEqual([
+    "Record scratch",
+    "Encore",
+  ]);
+  expect(tracks.at(-1)).toMatchObject({ highlights: cards.slice(0, 3) });
+});
+
 test("pending and insufficient runs never play findings or offer a shareable cover", () => {
   for (const result of [null, "failed", "insufficient-evidence"]) {
     const tracks = tracksFor("Example", "", { ...sampleRun, result });

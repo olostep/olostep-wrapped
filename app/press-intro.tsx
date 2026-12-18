@@ -55,7 +55,7 @@ export default function PressIntro({
   const [waited, setWaited] = useState(false);
   const [sound, setSound] = useState(soundOn);
 
-  const { palette } = artFor(domain, theme);
+  const { palette } = artFor(theme);
   const [sleeve, ink] = palette;
   const name = theme?.brand.name ?? domain;
   const bpm = theme?.bpm ?? 110;
@@ -278,7 +278,6 @@ export default function PressIntro({
       </div>
 
       <Hud
-        domain={domain}
         theme={theme}
         sound={sound}
         onSound={(on) => {
@@ -329,21 +328,19 @@ function Wall({ name }: { name: string }) {
 }
 
 function Hud({
-  domain,
   theme,
   sound,
   onSound,
   onSkip,
   waiting,
 }: {
-  domain: string;
   theme: BrandTheme | null;
   sound: boolean;
   onSound: (on: boolean) => void;
   onSkip: () => void;
   waiting: boolean;
 }) {
-  const ink = artFor(domain, theme).palette[1];
+  const ink = artFor(theme).palette[1];
   return (
     <div className="ghx-hud font-tape text-[11px] tracking-[0.18em] uppercase sm:text-xs">
       <div className="absolute top-5 left-5 flex items-center gap-3 sm:top-7 sm:left-8">

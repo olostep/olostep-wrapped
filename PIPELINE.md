@@ -23,7 +23,7 @@ A founder enters a company domain. The Postgres worker sends research agents out
                             │                        │
                        Gap analysis ── Follow-ups ──┘
                             │
-                       Fact checker ── Fewer than 3 achievements? Stop
+                       Fact checker ── Fewer than 3 events? Stop
                             │
                       Wrapped writer
 ```
@@ -36,25 +36,26 @@ During `resolve`, confirm the domain belongs to the intended business. Mark pers
 
 Before dispatching the full set of agents, check the company site and search for dated announcements and third-party mentions using the company name, aliases and recap year. Include organizer pages even if the company has no blog. Use the date of the activity in `job.year`. Keep the source, date and supporting excerpt with the job evidence.
 
-| Signal     | Public evidence                                  | Points |
-| ---------- | ------------------------------------------------ | -----: |
-| `product`  | Product launch or major update                   |      3 |
-| `growth`   | Funding, acquisition or expansion                |      3 |
-| `events`   | Confirmed conference or exhibition participation |      2 |
-| `partners` | Partnership or customer announcement             |      2 |
-| `hiring`   | Hiring or team growth                            |      2 |
-| `media`    | Award or independent media coverage              |      2 |
-| `website`  | Significant website change                       |      1 |
+| Signal         | Public evidence                                               | Points |
+| -------------- | ------------------------------------------------------------- | -----: |
+| `product`      | Product launch or major update                                |      3 |
+| `turningPoint` | Consequential reversal, crisis, leadership change or recovery |      3 |
+| `growth`       | Funding, acquisition or expansion                             |      3 |
+| `events`       | Confirmed conference or exhibition participation              |      2 |
+| `partners`     | Partnership or customer announcement                          |      2 |
+| `hiring`       | Hiring or team growth                                         |      2 |
+| `media`        | Award or independent media coverage                           |      2 |
+| `website`      | Significant website change                                    |      1 |
 
-Score each signal once, up to 15 points. Five reposts of one launch earn three product points. An exhibitor list is a lead until participation is confirmed.
+Score each signal once, up to 18 points. Five reposts of one launch earn three product points. An exhibitor list is a lead until participation is confirmed.
 
 | Score | Screening  | Next step                                                        |
 | ----- | ---------- | ---------------------------------------------------------------- |
 | 0–2   | `skip`     | Stop after a completed search.                                   |
 | 3–5   | `targeted` | Run all specialists, focusing searches on the strongest signals. |
-| 6–15  | `full`     | Dispatch the full research team, then verify.                    |
+| 6–18  | `full`     | Dispatch the full research team, then verify.                    |
 
-Both research paths require **three distinct verified achievements** before `write`. Count separate events individually even though the events signal scores once. A launch covered by three sources is still one achievement. An active account alone is not an achievement. If the company is excluded, scores too low or falls short at verification, return `insufficient-evidence` and explain why. Retry failed lookups and keep incomplete screens pending. Do not treat a failed search as zero activity.
+Both research paths require **three distinct verified events** before `write`. Count separate events individually even though the events signal scores once. A launch covered by three sources is still one event. An active account alone is not an event. If the company is excluded, scores too low or falls short at verification, return `insufficient-evidence` and explain why. Retry failed lookups and keep incomplete screens pending. Do not treat a failed search as zero activity.
 
 ## Testing the screen
 
@@ -62,7 +63,7 @@ Use [companies.csv](datasets/companies.csv) for the real cohort and [eligibility
 
 1. Run discovery with only `domain` and `year`. Use `company_name` and optional `lead_url` afterward to check identity and missed sources. Verify the year on every linked page.
 2. Record matching `signals` separated by `|`, their summed `score` and the initial `screening` route. Leave the score blank for `unreviewed` or `excluded` rows. Zero means a completed screen found no signals.
-3. Keep the initial score for comparison. Fill `verified_achievements` only after verification. Change `decision` from `pending` to `generate` or `skip` and summarize the evidence or exclusion in `reason`.
+3. Keep the initial score for comparison. Use the existing `verified_achievements` column to count verified events of any kind after verification. Change `decision` from `pending` to `generate` or `skip` and summarize the evidence or exclusion in `reason`.
 4. Compare generation rates by category. Manually review a sample of skips, especially companies with several events but only one signal type. Track missed stories and full searches that found too little before adjusting thresholds.
 
 ## Research agents
@@ -97,7 +98,7 @@ An agenda shows a planned talk. A recording can confirm the founder spoke. Save 
 
 All agents use [Olostep](https://docs.olostep.com/get-started/choose-a-tool.md) to search, scrape pages and capture screenshots. They save each claim with its date, source URL, supporting quote or screenshot, and confidence.
 
-Gap analysis sends unanswered questions back to the orchestrator while time and credits remain. The fact checker merges duplicates and drops unsupported claims. The writer turns verified highlights into a light roast with source links.
+Gap analysis sends unanswered questions back to the orchestrator while time and credits remain. The fact checker merges duplicates and drops unsupported claims. The editor prioritizes consequential events regardless of sentiment, not just achievements. It reserves room for up to 12 turning points within 64 review candidates. Every track needs dated sources; identify the documented action and its actor, preserve attribution, and never treat allegations as findings of wrongdoing.
 
 ## Shared board
 

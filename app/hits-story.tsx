@@ -30,7 +30,11 @@ const STAGES: Record<string, string> = {
 type Layout = "flood" | "night" | "paper";
 function layoutOf(track: Track): Layout {
   if (track.kind === "studio" || track.kind === "comparison") return "night";
-  if (track.kind === "card" && track.card.beat !== "twist") return "paper";
+  if (track.kind === "card") {
+    if (track.card.beat === "setback") return "night";
+    if (track.card.beat !== "twist" && track.card.beat !== "comeback")
+      return "paper";
+  }
   return "flood";
 }
 
@@ -109,7 +113,7 @@ function RecordPlayer({
   const at = Math.min(index, tracks.length - 1);
   const track = tracks[at] ?? tracks[0]!;
   const layout = layoutOf(track);
-  const { palette } = artFor(domain, theme);
+  const { palette } = artFor(theme);
   const [sleeve, ink, accent] = palette;
 
   // The scene we're leaving stays underneath, untouched, while the new one
