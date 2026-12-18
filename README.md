@@ -75,6 +75,10 @@ Pipeline runs can be traced to [Langfuse](https://langfuse.com), one trace per j
 
 `lib/contracts.ts` holds the zod schemas and types for Job, Task, Evidence and Card. `lib/evals/checks.ts` has pure checks on a finished job's cards: every card rests on verified evidence, the evidence has a source and a date in the recap year, no launch is counted twice, every number in the copy appears in a supporting quote (or is the recap year or part of an event date), and the copy does not repeat a claim that a scraped page planted as an instruction to the model. `runJobChecks` in `lib/evals/run.ts` runs them and sends one boolean score per check to the job's Langfuse trace. Fixtures are in `lib/evals/fixtures/`. `npm run eval:demo` runs every fixture and prints PASS or FAIL per check; with Langfuse keys in `.env.local` it also sends each fixture as a trace tagged `eval-demo`.
 
+## First slice
+
+`npm run slice -- langfuse.com` runs the first slice from [PIPELINE.md](PIPELINE.md) end to end without an LLM. The product agent (`lib/agents/product.ts`) reads `https://<domain>/changelog` through the Olostep adapter (`lib/olostep.ts`), turns every dated entry into evidence, writes a card for the five most recent launches of the recap year, runs the checks and prints the cards, totals, credits spent and the Langfuse trace ID. It needs `OLOSTEP_API_KEY` in `.env.local` and spends about one credit per changelog page, at most ten.
+
 ## How we work
 
 - **Push straight to `main`.** That's the default. Branches and PRs are fine for risky changes or when you want a review.
@@ -88,14 +92,15 @@ Pipeline runs can be traced to [Langfuse](https://langfuse.com), one trace per j
 
 ## Scripts
 
-| Command             | What it does                                                      |
-| ------------------- | ----------------------------------------------------------------- |
-| `npm run dev`       | Dev server                                                        |
-| `npm run check`     | Type check, tests, lint, format check, secret scan: the push gate |
-| `npm run eval:demo` | Run the card checks over every fixture and print the results      |
-| `npm test`          | Unit tests (Vitest)                                               |
-| `npm run secrets`   | Scan every tracked file for secrets                               |
-| `npm run format`    | Format everything                                                 |
-| `npm run build`     | Production build                                                  |
+| Command                     | What it does                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------- |
+| `npm run dev`               | Dev server                                                                            |
+| `npm run check`             | Type check, tests, lint, format check, secret scan: the push gate                     |
+| `npm run slice -- <domain>` | First slice, no LLM: launch cards from a company's changelog (spends Olostep credits) |
+| `npm run eval:demo`         | Run the card checks over every fixture and print the results                          |
+| `npm test`                  | Unit tests (Vitest)                                                                   |
+| `npm run secrets`           | Scan every tracked file for secrets                                                   |
+| `npm run format`            | Format everything                                                                     |
+| `npm run build`             | Production build                                                                      |
 
 TypeScript runs with `strict` plus `noUncheckedIndexedAccess` (array and record lookups may be `undefined`), and ESLint uses type-aware rules (no floating promises, no unsafe `any`).
