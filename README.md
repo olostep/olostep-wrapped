@@ -108,3 +108,5 @@ TypeScript runs with `strict` plus `noUncheckedIndexedAccess` (array and record 
 ## Research storage
 
 Team Postgres stores each recap in `wrapped_jobs.state` (JSONB with screening, agent reports, evidence and cards). `wrapped_tasks` is the queue. Workers lease tasks with `SKIP LOCKED`, release the database connection during research and commit each report and its next tasks together. A replacement worker can reclaim a lease after 140 seconds. Jobs have a ten-minute deadline.
+
+Discovery and six independent researchers use Olostep search with inline Markdown and OpenRouter structured extraction (`OPENROUTER_API_KEY`, default `OPENROUTER_MODEL=openai/gpt-4.1-mini`). Agents get bounded excerpts, never each other's full pages. Only verbatim quotes with valid in-year dates and retrieved source URLs reach review. History requests Wayback captures near January and December and stores hosted screenshot references when available.

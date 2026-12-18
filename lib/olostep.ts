@@ -103,3 +103,94 @@ export const scrapeMarkdown: Scrape = (url) => {
       }),
   );
 };
+
+import { provider } from "./pipeline/request";
+const post = provider("https://api.olostep.com/v1/", env.OLOSTEP_API_KEY, 48);
+export type Source = {
+  url: string;
+  text: string;
+  screenshotRef: string | null;
+  retrievedAt: string;
+};
+const links = z.object({
+  result: z.object({
+    links: z.array(
+      z.object({ url: z.string(), markdown_content: z.string().nullish() }),
+    ),
+  }),
+  credits_consumed: z.number().nullish(),
+});
+const page = ScrapeResponse.extend({
+  result: ScrapeResponse.shape.result.extend({
+    screenshot_hosted_url: z.string().nullish(),
+  }),
+});
+
+function source(
+  url: string,
+  markdown: string,
+  screenshotRef: string | null = null,
+): Source {
+  return {
+    url,
+    text: markdown.replace(/\s+/g, " ").trim(),
+    screenshotRef,
+    retrievedAt: new Date().toISOString(),
+  };
+}
+
+export function search(query: string, signal: AbortSignal) {
+  return traceTool("olostep.search", { query }, (tool) =>
+    post(
+      "searches",
+      {
+        query,
+        limit: 5,
+        scrape_options: { formats: ["markdown"], timeout: 15 },
+      },
+      signal,
+      (raw) => {
+        const data = links.parse(raw);
+        tool.update({ metadata: { credits: data.credits_consumed ?? 0 } });
+        const pages = data.result.links.flatMap((link) => {
+          if (!link.markdown_content?.trim() || !URL.canParse(link.url))
+            return [];
+          const url = new URL(link.url);
+          if (!/^https?:$/.test(url.protocol) || url.username || url.password)
+            return [];
+          return [source(url.href, link.markdown_content)];
+        });
+        if (data.result.links.length && !pages.length)
+          throw new Error("No readable search results");
+        return pages;
+      },
+    ),
+  );
+}
+
+export function capture(url: string, signal: AbortSignal, screenshot = false) {
+  return traceTool("olostep.capture", { url }, (tool) =>
+    post(
+      "scrapes",
+      {
+        url_to_scrape: url,
+        formats: screenshot ? ["markdown", "screenshot"] : ["markdown"],
+      },
+      signal,
+      (raw) => {
+        const data = page.parse(raw);
+        tool.update({ metadata: { credits: data.credits_consumed ?? 0 } });
+        if (
+          (data.result.page_metadata?.status_code ?? 200) >= 400 ||
+          !data.result.markdown_content?.trim()
+        )
+          throw new Error("Page unavailable");
+        return source(
+          url,
+          data.result.markdown_content,
+          data.result.screenshot_hosted_url ?? null,
+        );
+      },
+    ),
+  );
+}
