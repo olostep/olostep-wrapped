@@ -1881,3 +1881,166 @@ a:focus-visible {
     }
   }
 }
+
+/* Wrapped submit (app/goo-splash.tsx): 4.4 s of goo from the button to a blank canvas.
+   Blobs start at the button (--ox, --oy), travel to the centre while they swirl
+   out, swell into one sheet, then fling apart over a white canvas. */
+.goo {
+  --ease: cubic-bezier(0.65, 0, 0.35, 1);
+  --to-x: calc(50vw - var(--ox));
+  --to-y: calc(50vh - var(--oy));
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  animation: goo-life 4.4s linear both;
+}
+@keyframes goo-life {
+  to {
+    opacity: 1;
+  }
+}
+.goo-white {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  animation: goo-white 4.4s steps(1) both;
+}
+@keyframes goo-white {
+  0% {
+    opacity: 0;
+  }
+  55% {
+    opacity: 1;
+  }
+}
+.goo-layer {
+  position: absolute;
+  inset: 0;
+  filter: url(#goo-filter);
+}
+.goo-light {
+  --c: #7fb0ff;
+}
+.goo-brand {
+  --c: #1369e6;
+}
+.goo-blob {
+  position: absolute;
+  left: var(--ox);
+  top: var(--oy);
+  width: calc(14vmax * var(--z));
+  height: calc(14vmax * var(--z));
+  margin: calc(-7vmax * var(--z)) 0 0 calc(-7vmax * var(--z));
+  border-radius: 50%;
+  background: var(--c);
+  will-change: transform;
+  animation: goo-blob 4s var(--ease) var(--d) both;
+}
+.goo-light .goo-blob {
+  width: calc(16vmax * var(--z));
+  height: calc(16vmax * var(--z));
+  margin: calc(-8vmax * var(--z)) 0 0 calc(-8vmax * var(--z));
+}
+@keyframes goo-blob {
+  /* drops bead out of the button */
+  0% {
+    transform: translate(0, 0) rotate(var(--a)) translateX(0) scale(0);
+  }
+  14% {
+    transform: translate(0, 0) rotate(calc(var(--a) + 40deg)) translateX(3vmax)
+      scale(0.3);
+  }
+  /* swirl out towards the centre */
+  34% {
+    transform: translate(calc(var(--to-x) * 0.7), calc(var(--to-y) * 0.7))
+      rotate(calc(var(--a) + 150deg)) translateX(var(--r)) scale(0.9);
+  }
+  /* swell into one sheet and breathe */
+  50% {
+    transform: translate(var(--to-x), var(--to-y))
+      rotate(calc(var(--a) + 220deg)) translateX(calc(var(--r) * 0.4)) scale(5);
+  }
+  66% {
+    transform: translate(var(--to-x), var(--to-y))
+      rotate(calc(var(--a) + 260deg)) translateX(calc(var(--r) * 0.5))
+      scale(5.4);
+  }
+  /* fling apart and thin out to nothing */
+  84% {
+    transform: translate(var(--to-x), var(--to-y))
+      rotate(calc(var(--a) + 310deg)) translateX(calc(var(--r) * 2.2))
+      scale(1.4);
+  }
+  100% {
+    transform: translate(var(--to-x), var(--to-y))
+      rotate(calc(var(--a) + 340deg)) translateX(calc(var(--r) * 3.5)) scale(0);
+  }
+}
+.goo-title {
+  position: relative;
+  padding: 0 1.5rem;
+  color: #fff;
+  text-align: center;
+  font-size: clamp(2.5rem, 8vw, 6.5rem);
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+  animation: goo-title 4.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.goo-title span {
+  display: block;
+  margin-top: 0.35em;
+  font-size: 0.38em;
+  letter-spacing: -0.01em;
+  opacity: 0.9;
+}
+@keyframes goo-title {
+  0%,
+  36% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.94);
+  }
+  48% {
+    opacity: 1;
+    transform: none;
+  }
+  64% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+  72%,
+  100% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.98);
+  }
+}
+.goo-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: #fff;
+}
+.goo-back {
+  padding: 0.75rem 1.5rem;
+  border-radius: 999px;
+  color: var(--color-brand);
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+  transition: background-color 0.2s ease;
+}
+.goo-back:hover {
+  background: #f0f6ff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .goo,
+  .goo * {
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+  }
+}

@@ -17,6 +17,7 @@ import {
 
 import AdTransparency from "./ad-transparency";
 import GreatestHits from "./greatest-hits";
+import { GooSplash } from "./goo-splash";
 import HoloPack from "./holo-pack";
 import SplashLab from "./splash-lab";
 import { Research } from "./research";
@@ -52,6 +53,10 @@ export default function Home() {
   const tab: Experiment =
     chosen ?? EXPERIMENTS.find((e) => e.id === expParam)?.id ?? "wrapped";
   const [attempt, setAttempt] = useState(0);
+  const [splash, setSplash] = useState<{
+    domain: string;
+    origin: { x: number; y: number };
+  } | null>(null);
   const resume = useSyncExternalStore(
     noSubscribe,
     () => new URLSearchParams(window.location.search).get("job") ?? "",
@@ -124,6 +129,15 @@ export default function Home() {
     setAttempt((n) => n + 1);
     setRaw(next);
     setReading(next);
+    const box = event.currentTarget
+      .querySelector("button[type=submit]")
+      ?.getBoundingClientRect();
+    setSplash({
+      domain: next,
+      origin: box
+        ? { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+        : { x: window.innerWidth / 2, y: window.innerHeight / 2 },
+    });
   }
 
   if (tab === "pack") {
@@ -156,6 +170,14 @@ export default function Home() {
   return (
     <div className="overflow-x-clip">
       <ExperimentsBar value={tab} onChange={setTab} />
+      {splash && (
+        <GooSplash
+          key={attempt}
+          domain={splash.domain}
+          origin={splash.origin}
+          onBack={() => setSplash(null)}
+        />
+      )}
       <header className="sticky top-0 z-20 h-[57px] border-b border-black/8 bg-white/80 backdrop-blur-sm md:h-[66px]">
         <div className="page-width flex h-full items-center justify-between">
           <div className="flex items-center gap-2.5 sm:gap-4">
