@@ -6,15 +6,9 @@ The audience is founders of seed through Series D startups, mainly in New York a
 
 ## Flow
 
-<<<<<<< Updated upstream
 The main page is **Greatest Hits** (below). The flow in this section is the secondary **Wrapped** theme, at `/?exp=wrapped`.
 
-Enter a company domain to personalize the sample story (team growth, what shipped, the site in January and December, and a share card). Tap through the cards or pause autoplay. Animations always play, whatever the system's reduced-motion setting. The field checks for an A record through `/api/dns` and shows a green or red light. Submitting starts research on the landing page. The first stage, scout, runs three quick checks in parallel (the homepage, Google for the domain, Google for "<domain> alternatives"); a fast model (`OPENROUTER_FAST_MODEL`, default gemini-2.5-flash-lite) then names the company and judges which results are real competitors, shown as "Up against" within about 10 to 20 seconds. Live progress shows tasks, follow-ups, findings and distinct pages and hostnames across completed reports. The finished recap includes source links. Refresh the job URL to resume viewing it. A link like `/?domain=acme.com` (a full URL works too) fills the field and starts research automatically.
-=======
-
 Enter a company domain to personalize the sample story (team growth, what shipped, the site in January and December, and a share card). Tap through the cards or pause autoplay. Animations always play, whatever the system's reduced-motion setting. The field checks for an A record through `/api/dns` and shows a green or red light. Submitting starts research on the landing page. The first stage, scout, runs three quick checks in parallel (the homepage, Google for the domain, Google for "<domain> alternatives"); a fast model (`OPENROUTER_FAST_MODEL`, default gemini-2.5-flash-lite) then names the company and judges which results are real competitors, shown as "Up against" within about 10 to 20 seconds. Live progress shows tasks and follow-ups, what each agent is doing right now, every finding on the shared board as it lands (urgent ones marked), and distinct pages and hostnames across completed reports. The finished recap includes source links. Refresh the job URL to resume viewing it. A link like `/?domain=acme.com` (a full URL works too) fills the field and starts research automatically.
-
-> > > > > > > Stashed changes
 
 The post should read like something a founder would actually write: "hey, we've done this and this, our team has grown 10x, 30 new products." The numbers and the claims come from the public record for that company, not from a fixed template.
 
