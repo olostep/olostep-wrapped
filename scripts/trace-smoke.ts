@@ -1,5 +1,6 @@
 // Sends one fake job's trace to Langfuse to check the keys and the helpers.
-// Calls no Olostep endpoint and no LLM. Run: npm run trace:smoke
+// Calls no Olostep endpoint and no LLM: the npm script replaces OLOSTEP_API_KEY
+// with a placeholder, so it also runs without one. Run: npm run trace:smoke
 import {
   flushTracing,
   initTracing,

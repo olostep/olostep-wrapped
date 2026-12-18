@@ -10,7 +10,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "trace:smoke": "tsx --conditions=react-server --env-file=.env.local scripts/trace-smoke.ts",
+    "trace:smoke": "OLOSTEP_API_KEY=unused-by-smoke tsx --conditions=react-server --env-file=.env.local scripts/trace-smoke.ts",
     "format": "prettier --write .",
     "check": "npm run typecheck && npm test && eslint --max-warnings=0 && prettier --check . && npm run secrets",
     "secrets": "git ls-files -z | xargs -0 secretlint --maskSecrets"
