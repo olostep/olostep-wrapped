@@ -649,3 +649,333 @@ a:focus-visible {
     }
   }
 }
+
+/* ---------- Experiment: Holo Pack (app/holo-pack.tsx) ---------- */
+@theme inline {
+  --color-hp-gold: #ffd65e;
+  --font-holo-display: var(--font-syne), Arial, sans-serif;
+  --font-holo-body: var(--font-manrope), Arial, sans-serif;
+  --font-holo-mono: var(--font-jbmono), ui-monospace, monospace;
+}
+/* Registered so the idle animation can move them and children inherit them. */
+@property --rx {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+@property --ry {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+@property --px {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+@property --py {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+.hp-tilt {
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.hp-tilt.hp-live {
+  transition: transform 0.08s linear;
+}
+.hp-foil {
+  background:
+    repeating-linear-gradient(
+      55deg,
+      rgba(255, 255, 255, 0.07) 0 2px,
+      transparent 2px 7px
+    ),
+    linear-gradient(
+      115deg,
+      transparent 22%,
+      rgba(255, 94, 196, 0.75) 34%,
+      rgba(94, 243, 255, 0.75) 44%,
+      rgba(198, 255, 94, 0.75) 52%,
+      rgba(255, 214, 94, 0.75) 60%,
+      transparent 74%
+    );
+  background-size:
+    auto,
+    300% 300%;
+  background-position:
+    0 0,
+    var(--px) var(--py);
+  mix-blend-mode: color-dodge;
+  opacity: 0.18;
+  transition: opacity 0.4s;
+}
+.hp-live .hp-foil,
+.hp-idle .hp-foil {
+  opacity: 0.5;
+}
+.hp-glare {
+  background: radial-gradient(
+    circle at var(--px) var(--py),
+    rgba(255, 255, 255, 0.4),
+    transparent 50%
+  );
+  mix-blend-mode: overlay;
+}
+.hp-flip {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.9s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+.hp-flipped {
+  transform: rotateY(180deg);
+}
+.hp-face {
+  backface-visibility: hidden;
+}
+.hp-face-back {
+  transform: rotateY(180deg);
+}
+.hp-back-pattern {
+  background:
+    radial-gradient(
+      circle at 50% 45%,
+      rgba(183, 123, 255, 0.45),
+      transparent 60%
+    ),
+    repeating-conic-gradient(from 45deg, #2a1f6b 0 25%, #1c1550 0 50%) 0 0 /
+      14px 14px;
+}
+.hp-holo-text {
+  background: linear-gradient(
+    100deg,
+    #ffd65e,
+    #ff5ec4,
+    #b77bff,
+    #5ef3ff,
+    #c6ff5e,
+    #ffd65e
+  );
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hp-plate {
+  background: linear-gradient(
+    90deg,
+    #ffd65e,
+    #ff5ec4,
+    #5ef3ff,
+    #c6ff5e,
+    #ffd65e
+  );
+  background-size: 300% 100%;
+}
+.hp-pack-body {
+  background: linear-gradient(
+    140deg,
+    #ff5ec4,
+    #7b5cff 30%,
+    #5ef3ff 55%,
+    #ffd65e 80%,
+    #ff7a2e
+  );
+  box-shadow:
+    0 30px 60px -20px rgba(123, 92, 255, 0.6),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.hp-crimp {
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.28) 0 2px,
+    rgba(255, 255, 255, 0.25) 2px 4px
+  );
+}
+.hp-rise {
+  transform: translateY(var(--to-y)) rotate(var(--to-r));
+}
+.hp-tear {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hp-tear {
+    display: block;
+    animation: hp-tear 0.9s cubic-bezier(0.5, 0, 0.6, 1) 0.35s forwards;
+  }
+  @keyframes hp-tear {
+    to {
+      transform: translate(45%, -160%) rotate(24deg);
+      opacity: 0;
+    }
+  }
+  .hp-rise {
+    animation: hp-rise 1s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+  }
+  @keyframes hp-rise {
+    from {
+      transform: translateY(0) rotate(0);
+    }
+  }
+  .hp-idle:not(.hp-live) {
+    animation: hp-idle 8s ease-in-out infinite;
+  }
+  @keyframes hp-idle {
+    0%,
+    100% {
+      --rx: 6deg;
+      --ry: -10deg;
+      --px: 20%;
+      --py: 25%;
+    }
+    50% {
+      --rx: -5deg;
+      --ry: 12deg;
+      --px: 80%;
+      --py: 70%;
+    }
+  }
+  .hp-in {
+    animation: hp-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  @keyframes hp-in {
+    from {
+      opacity: 0;
+      transform: translateY(22px);
+      filter: blur(6px);
+    }
+  }
+  .hp-deal {
+    animation: hp-deal 1s cubic-bezier(0.2, 1.1, 0.3, 1) both;
+  }
+  @keyframes hp-deal {
+    from {
+      opacity: 0;
+      transform: translate(30vw, -20vh) rotate(40deg) scale(0.8);
+    }
+  }
+  .hp-holo-text {
+    animation: hp-flow 6s linear infinite;
+  }
+  .hp-plate {
+    animation: hp-flow 5s linear infinite;
+  }
+  @keyframes hp-flow {
+    to {
+      background-position: 300% 0;
+    }
+  }
+  .hp-sweep {
+    background: linear-gradient(
+      110deg,
+      transparent 30%,
+      rgba(255, 255, 255, 0.7) 50%,
+      transparent 70%
+    );
+    transform: translateX(-120%);
+  }
+  button:hover > .hp-sweep {
+    animation: hp-sweep 0.8s ease-out;
+  }
+  @keyframes hp-sweep {
+    to {
+      transform: translateX(120%);
+    }
+  }
+  .hp-drift {
+    transform: rotate(var(--r));
+    animation: hp-drift 11s ease-in-out infinite;
+  }
+  @keyframes hp-drift {
+    50% {
+      transform: rotate(calc(var(--r) + 6deg)) translateY(-18px);
+    }
+  }
+  .hp-twinkle {
+    animation: hp-twinkle 3s ease-in-out infinite;
+  }
+  @keyframes hp-twinkle {
+    0%,
+    100% {
+      opacity: 0.08;
+      transform: scale(0.6) rotate(0deg);
+    }
+    50% {
+      opacity: 0.8;
+      transform: scale(1) rotate(45deg);
+    }
+  }
+  .hp-turn,
+  .hp-turn-rev {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: hp-turn 30s linear infinite;
+  }
+  .hp-turn-rev {
+    animation-direction: reverse;
+    animation-duration: 18s;
+  }
+  @keyframes hp-turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .hp-bar {
+    transform-origin: left;
+    animation: hp-bar 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 0.9s both;
+  }
+  @keyframes hp-bar {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  .hp-reveal {
+    animation: hp-reveal 0.9s cubic-bezier(0.2, 1.1, 0.3, 1) both;
+  }
+  @keyframes hp-reveal {
+    from {
+      opacity: 0;
+      transform: perspective(900px) rotateY(-100deg) translateY(30px);
+    }
+  }
+  .hp-foil-static {
+    background: linear-gradient(
+      120deg,
+      transparent 30%,
+      rgba(255, 255, 255, 0.45) 45%,
+      transparent 60%
+    );
+    background-size: 250% 100%;
+    animation: hp-flow 3.5s linear infinite;
+  }
+  .hp-glow {
+    animation: hp-glow 1.2s ease-in-out infinite alternate;
+  }
+  @keyframes hp-glow {
+    to {
+      filter: drop-shadow(0 0 14px rgba(183, 123, 255, 0.9));
+    }
+  }
+  .hp-shimmer {
+    background: linear-gradient(
+      110deg,
+      transparent 30%,
+      rgba(255, 255, 255, 0.35) 50%,
+      transparent 70%
+    );
+    background-size: 250% 100%;
+    animation: hp-flow 1.6s linear infinite;
+  }
+}
+@media (min-width: 768px) {
+  .hp-fan {
+    transform: rotate(var(--fan-r)) translateY(var(--fan-y));
+    transition: transform 0.5s cubic-bezier(0.2, 1.2, 0.3, 1);
+  }
+  .hp-fan:hover {
+    z-index: 10 !important;
+    transform: rotate(0deg) translateY(-28px) scale(1.06);
+  }
+}

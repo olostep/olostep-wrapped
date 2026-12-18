@@ -17,6 +17,7 @@ import {
 
 import AdTransparency from "./ad-transparency";
 import GreatestHits from "./greatest-hits";
+import HoloPack from "./holo-pack";
 import { Research } from "./research";
 
 const STORY_MS = 6500;
@@ -133,6 +134,15 @@ export default function Home() {
     setRaw(next);
     setReading(next);
     setWow(next);
+  }
+
+  if (tab === "pack") {
+    return (
+      <div className="bg-[#07060d]">
+        <ExperimentsBar value={tab} onChange={setTab} />
+        <HoloPack initialDomain={fromUrl} resume={resume} />
+      </div>
+    );
   }
 
   if (tab === "hits") {
@@ -267,6 +277,7 @@ const EXPERIMENTS = [
   { id: "wrapped", label: "Wrapped" },
   { id: "ads", label: "Ad Transparency" },
   { id: "hits", label: "Greatest Hits" },
+  { id: "pack", label: "Holo Pack" },
 ] as const;
 type Experiment = (typeof EXPERIMENTS)[number]["id"];
 
@@ -314,10 +325,15 @@ function ExperimentsBar({
   return (
     <div className="bg-[#0a2540] text-white">
       <div className="page-width flex h-9 items-center gap-3 text-xs">
-        <span className="font-mono tracking-wider text-white/60 uppercase">
+        <span className="shrink-0 font-mono tracking-wider text-white/60 uppercase max-sm:hidden">
           Experiments
         </span>
-        <div role="group" aria-label="Experiments" className="flex gap-1">
+        {/* Scrolls sideways on narrow screens instead of widening the page. */}
+        <div
+          role="group"
+          aria-label="Experiments"
+          className="flex min-w-0 gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none]"
+        >
           {EXPERIMENTS.map((experiment) => (
             <button
               key={experiment.id}
@@ -326,8 +342,8 @@ function ExperimentsBar({
               onClick={() => onChange(experiment.id)}
               className={
                 value === experiment.id
-                  ? "cursor-pointer rounded-full bg-white px-2.5 py-0.5 text-[#0a2540]"
-                  : "cursor-pointer rounded-full px-2.5 py-0.5 text-white/80 hover:bg-white/10"
+                  ? "shrink-0 cursor-pointer rounded-full bg-white px-2.5 py-0.5 text-[#0a2540]"
+                  : "shrink-0 cursor-pointer rounded-full px-2.5 py-0.5 text-white/80 hover:bg-white/10"
               }
             >
               {experiment.label}
@@ -335,7 +351,7 @@ function ExperimentsBar({
           ))}
         </div>
         {version && (
-          <p className="ml-auto min-w-0 truncate font-mono text-white/60">
+          <p className="ml-auto min-w-0 shrink-0 truncate font-mono text-white/60 max-sm:max-w-[30%]">
             <span className="sr-only">Last push: </span>
             {version.hash} · {version.author}
           </p>
