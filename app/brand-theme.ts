@@ -265,6 +265,11 @@ export function themeFor(brand: Brand, icon: Sample, logo: Sample): BrandTheme {
   const mono = !primary;
   const darkSite = brand.theme ? luminance(brand.theme) < 0.2 : true;
   const h = hash(brand.domain);
+  // Only offer the play button and sleeve marks the browser could load.
+  const marks = {
+    logo: logo.ok ? proxied(brand.logo) : null,
+    icon: icon.ok ? proxied(brand.icon) : null,
+  };
 
   if (mono) {
     const sleeve = darkSite ? "#111110" : "#f1efe9";
@@ -280,8 +285,7 @@ export function themeFor(brand: Brand, icon: Sample, logo: Sample): BrandTheme {
       tomato: "#b9b5ac",
       sun: "#ffffff",
       cream: "#efede7",
-      logo: proxied(brand.logo),
-      icon: proxied(brand.icon),
+      ...marks,
       image: brand.image ? proxied(brand.image) : null,
       stencil: logo.transparent,
       iconArt: iconArt(icon),
@@ -321,8 +325,7 @@ export function themeFor(brand: Brand, icon: Sample, logo: Sample): BrandTheme {
     tomato,
     sun: readableOn(fromHsl({ ...p, h: (p.h + 340) % 360 }), bg, 7),
     cream: fromHsl({ h: p.h, s: 0.3, l: 0.93 }),
-    logo: proxied(brand.logo),
-    icon: proxied(brand.icon),
+    ...marks,
     image: brand.image ? proxied(brand.image) : null,
     stencil: logo.transparent,
     iconArt: iconArt(icon),

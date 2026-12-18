@@ -379,11 +379,6 @@ a:focus-visible {
     font-size: 1rem;
   }
 }
-@media (max-width: 380px) {
-  .gh-hero .primary-button svg {
-    display: none;
-  }
-}
 .gh-record {
   background:
     radial-gradient(
