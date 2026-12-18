@@ -45,6 +45,7 @@ function domainParam() {
 export default function Home() {
   const [tab, setTab] = useState<Experiment>("wrapped");
   const [attempt, setAttempt] = useState(0);
+  const [wow, setWow] = useState<string | null>(null);
   const resume = useSyncExternalStore(
     noSubscribe,
     () => new URLSearchParams(window.location.search).get("job") ?? "",
@@ -117,11 +118,13 @@ export default function Home() {
     setAttempt((n) => n + 1);
     setRaw(next);
     setReading(next);
+    setWow(next);
   }
 
   return (
     <div className="overflow-x-clip">
       <ExperimentsBar value={tab} onChange={setTab} />
+      {wow && <Wow key={attempt} domain={wow} onDone={() => setWow(null)} />}
       <header className="sticky top-0 z-20 h-[57px] border-b border-black/8 bg-white/80 backdrop-blur-sm md:h-[66px]">
         <div className="page-width flex h-full items-center justify-between">
           <div className="flex items-center gap-2.5 sm:gap-4">
@@ -161,7 +164,9 @@ export default function Home() {
                 <label htmlFor="domain" className="sr-only">
                   Company domain
                 </label>
-                <div className="domain-box">
+                <div
+                  className={`domain-box ${dnsStatus === "ok" ? "dns-live" : ""}`}
+                >
                   <Globe className="size-5 shrink-0 text-mute" />
                   <input
                     id="domain"
@@ -272,6 +277,26 @@ function ExperimentsBar({
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** ~2 s full-screen celebration after submit, then back to the page underneath. */
+function Wow({ domain, onDone }: { domain: string; onDone: () => void }) {
+  return (
+    <div
+      aria-hidden
+      className="wow"
+      onAnimationEnd={(event) => {
+        if (event.animationName === "wow-out") onDone();
+      }}
+    >
+      <div className="wow-burst" />
+      <div className="wow-rays" />
+      <p className="wow-text font-display">
+        {domain}
+        <span>2026, wrapped.</span>
+      </p>
     </div>
   );
 }

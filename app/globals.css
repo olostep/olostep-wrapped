@@ -274,3 +274,134 @@ a:focus-visible {
     padding-inline: 0.55rem;
   }
 }
+
+/* Domain resolves: a soft brand pulse around the field that invites the click. */
+.domain-box.dns-live {
+  border-color: var(--color-brand);
+  animation: dns-pulse 2.2s ease-out infinite;
+}
+@keyframes dns-pulse {
+  0% {
+    box-shadow:
+      0 0 0 0 #1369e650,
+      0 2px 5px #0a25400a;
+  }
+  70%,
+  100% {
+    box-shadow:
+      0 0 0 14px #1369e600,
+      0 2px 5px #0a25400a;
+  }
+}
+
+/* Submit: a 2 s brand-blue burst over the whole screen. */
+.wow {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  animation: wow-out 2s ease forwards;
+}
+.wow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  animation: wow-flash 0.5s ease-out 0.45s;
+}
+@keyframes wow-out {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes wow-flash {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.wow-burst {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at center,
+    #4d94ff,
+    var(--color-brand) 50%,
+    #0a2540
+  );
+  clip-path: circle(0% at 50% 50%);
+  animation: wow-burst 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+@keyframes wow-burst {
+  to {
+    clip-path: circle(150% at 50% 50%);
+  }
+}
+.wow-rays {
+  position: absolute;
+  width: 220vmax;
+  height: 220vmax;
+  background: repeating-conic-gradient(
+    #ffffff26 0deg 5deg,
+    transparent 5deg 15deg
+  );
+  animation: wow-rays 2s ease-out forwards;
+}
+@keyframes wow-rays {
+  from {
+    opacity: 0;
+    transform: rotate(0) scale(0.4);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.5;
+    transform: rotate(45deg) scale(1);
+  }
+}
+.wow-text {
+  position: relative;
+  color: #fff;
+  text-align: center;
+  font-size: clamp(2.5rem, 9vw, 7.5rem);
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+  padding: 0 1rem;
+  animation: wow-pop 0.9s cubic-bezier(0.2, 1.4, 0.4, 1) 0.2s both;
+}
+.wow-text span {
+  display: block;
+  margin-top: 0.3em;
+  font-size: 0.4em;
+  opacity: 0.85;
+}
+@keyframes wow-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .domain-box.dns-live {
+    animation: none;
+  }
+  .wow {
+    animation-duration: 0.01s;
+  }
+}
