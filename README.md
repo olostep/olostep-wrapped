@@ -104,3 +104,7 @@ Pipeline runs can be traced to [Langfuse](https://langfuse.com), one trace per j
 | `npm run build`             | Production build                                                                      |
 
 TypeScript runs with `strict` plus `noUncheckedIndexedAccess` (array and record lookups may be `undefined`), and ESLint uses type-aware rules (no floating promises, no unsafe `any`).
+
+## Research storage
+
+Team Postgres stores each recap in `wrapped_jobs.state` (JSONB with screening, agent reports, evidence and cards). `wrapped_tasks` is the queue. Workers lease tasks with `SKIP LOCKED`, release the database connection during research and commit each report and its next tasks together. A replacement worker can reclaim a lease after 140 seconds. Jobs have a ten-minute deadline.

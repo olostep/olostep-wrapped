@@ -1,0 +1,178 @@
+import "server-only";
+import postgres from "postgres";
+import { z } from "zod";
+import type { Agent, Card, Evidence, Job } from "../contracts";
+import { isDomain, normalizeDomain } from "../domain";
+import { env } from "../env";
+
+export const input = z.object({
+  domain: z
+    .string()
+    .max(512)
+    .transform(normalizeDomain)
+    .refine(
+      (host) =>
+        host.length <= 253 &&
+        isDomain(host) &&
+        /\.[a-z]{2,}$/.test(host) &&
+        !/\.(local|internal|localhost|test|invalid)$/.test(host),
+    ),
+  year: z
+    .number()
+    .int()
+    .min(2000)
+    .max(new Date().getUTCFullYear())
+    .default(() => new Date().getUTCFullYear()),
+});
+
+export type Work = {
+  id: string;
+  agent: Agent | "editor";
+  question: string;
+  parentTaskId: string | null;
+};
+export type Report = {
+  evidence: Evidence[];
+  leads: { agent: Agent; query: string }[];
+  sources: { url: string; screenshotRef: string | null }[];
+  tokens: number;
+};
+export type State = Job & {
+  company: string;
+  screening?: {
+    score: number | null;
+    signals: string[];
+    route: "excluded" | "skip" | "targeted" | "full";
+  };
+  reason?: string;
+  reports: Record<string, Report>;
+  cards: Card[];
+};
+export type Lease = { job: State; task: Work; lease: string; attempts: number };
+
+function connect() {
+  if (!env.DATABASE_URL) throw new Error("Missing DATABASE_URL");
+  return postgres(env.DATABASE_URL, {
+    max: 5,
+    connect_timeout: 5,
+    idle_timeout: 20,
+    onnotice: () => {},
+  });
+}
+const globals = globalThis as { wrappedSql?: ReturnType<typeof connect> };
+function db() {
+  return (globals.wrappedSql ??= connect());
+}
+
+export async function setup() {
+  const sql = db();
+  await sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(71622026)`;
+    await tx`create table if not exists wrapped_jobs (
+      id uuid primary key, state jsonb not null, deadline timestamptz not null, finished boolean not null default false)`;
+    await tx`create index if not exists wrapped_expiry on wrapped_jobs(deadline) where not finished`;
+    await tx`create table if not exists wrapped_tasks (
+      job_id uuid references wrapped_jobs(id) on delete cascade, id text, task jsonb not null,
+      available timestamptz not null default now(), lease uuid, attempts integer not null default 0,
+      status text not null default 'queued', primary key(job_id,id))`;
+    await tx`create index if not exists wrapped_ready on wrapped_tasks(available) where status in ('queued','running')`;
+  });
+}
+
+async function enqueue(tx: postgres.TransactionSql, id: string, tasks: Work[]) {
+  if (tasks.length)
+    await tx`insert into wrapped_tasks ${tx(tasks.map((task) => ({ job_id: id, id: task.id, task: tx.json(task) })))}`;
+}
+
+export async function startJob(raw: unknown) {
+  const { domain, year } = input.parse(raw);
+  const job: State = {
+    id: crypto.randomUUID(),
+    domain,
+    year,
+    stage: "resolve",
+    deadline: new Date(Date.now() + 600000).toISOString(),
+    remainingCredits: 12,
+    result: null,
+    company: domain,
+    reports: {},
+    cards: [],
+  };
+  const sql = db();
+  await sql.begin(async (tx) => {
+    await tx`insert into wrapped_jobs(id,state,deadline) values(${job.id},${tx.json(job)},${job.deadline})`;
+    await enqueue(tx, job.id, [
+      {
+        id: "discovery",
+        agent: "discovery",
+        question: "Identify company and screen public activity",
+        parentTaskId: null,
+      },
+    ]);
+  });
+  return job.id;
+}
+
+export async function readJob(id: string) {
+  const sql = db();
+  const [row] = await sql<
+    { state: State }[]
+  >`select state from wrapped_jobs where id=${id}`;
+  if (!row) return null;
+  const tasks =
+    await sql`select task,status,attempts from wrapped_tasks where job_id=${id} order by id`;
+  return {
+    ...row.state,
+    tasks: tasks.map((t) => ({
+      ...t.task,
+      status: t.status,
+      attempts: t.attempts,
+    })),
+  };
+}
+
+// No connection or transaction stays open while a provider is responding.
+export async function claim(limit: number) {
+  const sql = db();
+  return sql<Lease[]>`with ready as (
+    select t.job_id,t.id from wrapped_tasks t join wrapped_jobs j on j.id=t.job_id
+    where t.status in ('queued','running') and t.available<=now() and not j.finished and j.deadline>now()
+    order by t.available limit ${limit} for update of t skip locked
+  ) update wrapped_tasks t set status='running',lease=gen_random_uuid(),
+      available=now()+interval '140 seconds',attempts=t.attempts+1
+    from ready r,wrapped_jobs j where t.job_id=r.job_id and t.id=r.id and j.id=t.job_id
+    returning j.state as job,t.task,t.lease,t.attempts`;
+}
+
+export async function expire() {
+  const sql = db();
+  await sql`with expired as (
+    update wrapped_jobs set finished=true, state=state || '{"stage":"failed","result":"failed","reason":"Research deadline exceeded"}'::jsonb
+    where not finished and deadline<=now() returning id)
+    update wrapped_tasks set status='failed',lease=null where job_id in(select id from expired) and status in ('queued','running')`;
+}
+
+// Serialize sibling completions, fence stale workers and enqueue the next round atomically.
+export async function finish(
+  work: Lease,
+  advance: (state: State, last: boolean) => Work[],
+  failed = false,
+) {
+  const sql = db();
+  await sql.begin(async (tx) => {
+    const [row] = await tx<
+      { state: State }[]
+    >`select state from wrapped_jobs where id=${work.job.id} and not finished and deadline>now() for update`;
+    if (!row) return;
+    const updated =
+      await tx`update wrapped_tasks set status=${failed ? "failed" : "done"},lease=null
+      where job_id=${work.job.id} and id=${work.task.id} and lease=${work.lease} returning id`;
+    if (!updated.length) return;
+    const pending =
+      await tx`select 1 from wrapped_tasks where job_id=${work.job.id} and status in ('queued','running') limit 1`;
+    const state = row.state;
+    const next = advance(state, !pending.length);
+    await enqueue(tx, state.id, next);
+    await tx`update wrapped_jobs set state=${tx.json(state)},finished=${state.result !== null} where id=${state.id}`;
+  });
+}
