@@ -18,7 +18,6 @@ const bySignal: Record<string, Specialist> = {
   growth: "media",
   events: "events",
   hiring: "people",
-  social: "social",
   media: "media",
   partners: "media",
   website: "history",
@@ -36,6 +35,7 @@ export function advance(
   task: Work,
   last: boolean,
   result?: Awaited<ReturnType<typeof research>>,
+  onlyHistory = false,
 ): Work[] {
   job.remainingCredits--;
   if (result) job.reports[task.id] = result.report;
@@ -58,13 +58,22 @@ export function advance(
       parentTaskId: null,
     }));
   }
-  if (!last) return [];
+  if (!last && !onlyHistory) return [];
   if (job.stage === "dispatch") {
     const next: Work[] = [];
     const seen = new Set<string>();
-    for (const [parentTaskId, report] of Object.entries(job.reports)) {
+    // Give specialist handoffs priority over discovery's initial guesses.
+    const reports = Object.entries(job.reports).sort(
+      ([a], [b]) => Number(a === "discovery") - Number(b === "discovery"),
+    );
+    for (const [parentTaskId, report] of reports) {
       for (const { agent, query } of report.leads) {
-        if (seen.has(query.toLowerCase()) || agent === "discovery") continue;
+        if (
+          seen.has(query.toLowerCase()) ||
+          agent === "discovery" ||
+          !Object.hasOwn(roles, agent)
+        )
+          continue;
         seen.add(query.toLowerCase());
         next.push({
           id: "follow-" + next.length,
@@ -81,6 +90,7 @@ export function advance(
       return next;
     }
   }
+  if (!last) return [];
   job.stage = "verify";
   return [
     {
@@ -129,15 +139,17 @@ export async function execute(work: Lease) {
       const result = await traceTask(job, { ...task, agent: task.agent }, () =>
         research(job, task, signal),
       );
-      await finish(work, (state, last) => advance(state, task, last, result));
+      await finish(work, (state, last, onlyHistory) =>
+        advance(state, task, last, result, onlyHistory),
+      );
     }
   } catch {
     await finish(
       work,
-      (state, last) =>
+      (state, last, onlyHistory) =>
         task.agent === "editor"
           ? stop(state, "Verification failed", true)
-          : advance(state, task, last),
+          : advance(state, task, last, undefined, onlyHistory),
       true,
     );
   } finally {
@@ -172,4 +184,17 @@ export async function runWorker(signal: AbortSignal, jobId?: string) {
     await delay(active.size ? 250 : 1000);
   }
   await Promise.all(active);
+}
+
+// Development hot reload can add routes after instrumentation has run.
+export function ensureWorker() {
+  const globals = globalThis as { wrappedWorkerReady?: Promise<void> };
+  return (globals.wrappedWorkerReady ??= prepare()
+    .then(() => {
+      void runWorker(new AbortController().signal);
+    })
+    .catch((error: unknown) => {
+      delete globals.wrappedWorkerReady;
+      throw error;
+    }));
 }

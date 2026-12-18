@@ -13,6 +13,8 @@ What we want to know about a company's year, and where we look for it. Research 
 
 ## Where we look
 
+Posts on X and LinkedIn can document any topic above. Account activity and engagement do not qualify as milestones.
+
 The sources in [PIPELINE.md](PIPELINE.md#research-agents) (website, changelogs, LinkedIn, X, search, news), plus:
 
 - **Wayback Machine:** snapshots of the site through the year (home, pricing, product, team and careers pages) show what changed and when.

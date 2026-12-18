@@ -6,9 +6,13 @@ The audience is founders of seed through Series D startups, mainly in New York a
 
 ## Flow
 
-Enter a company domain to personalize the sample story (team growth, what shipped, the site in January and December, and a share card). Tap through the cards or pause autoplay. With reduced motion enabled, the story starts paused and the crossing banners stay still. The field checks for an A record through `/api/dns` and shows a green or red light. Submitting switches the preview to the “reading the public record” screen. A link like `/?domain=acme.com` (a full URL works too) opens that screen directly. This is a preview only; submitting does not start a research job.
+Enter a company domain to personalize the sample story (team growth, what shipped, the site in January and December, and a share card). Tap through the cards or pause autoplay. With reduced motion enabled, the story starts paused and the crossing banners stay still. The field checks for an A record through `/api/dns` and shows a green or red light. Submitting starts research on the landing page. Live progress shows tasks, follow-ups, sources and findings. The finished recap includes source links. Refresh the job URL to resume viewing it. A link like `/?domain=acme.com` (a full URL works too) fills the field and starts research automatically.
 
 The post should read like something a founder would actually write: "hey, we've done this and this, our team has grown 10x, 30 new products." The numbers and the claims come from the public record for that company, not from a fixed template.
+
+## Concept switcher
+
+Use the Wrapped dropdown next to the Olostep logo to switch concepts. **Ad Transparency** takes a domain and shows its ads from Google's Ads Transparency Center (Search, YouTube, Maps, Play, Shopping; US region; the latest 100 per platform), via the Olostep `@olostep/google-ads-transparency` parser through `/api/ads`. Each lookup costs about 150 Olostep credits.
 
 ## What it pulls
 
@@ -120,7 +124,7 @@ TypeScript runs with `strict` plus `noUncheckedIndexedAccess` (array and record 
 
 Team Postgres stores each recap in `wrapped_jobs.state` (JSONB with screening, agent reports, evidence and cards). `wrapped_tasks` is the queue. Workers lease tasks with `SKIP LOCKED`, release the database connection during research and commit each report and its next tasks together. A replacement worker can reclaim a lease after 140 seconds. Jobs have no overall time limit. Each agent attempt has a two-minute timeout.
 
-Discovery and six independent researchers use Olostep search with inline Markdown and OpenRouter structured extraction (`OPENROUTER_API_KEY`, default `OPENROUTER_MODEL=openai/gpt-4.1-mini`). Agents get bounded excerpts, never each other's full pages. Only verbatim quotes with valid in-year dates and retrieved source URLs reach review. History requests Wayback captures near January and December and stores hosted screenshot references when available.
+Discovery and five researchers use Olostep search with inline Markdown and OpenRouter structured extraction (`OPENROUTER_API_KEY`, default `OPENROUTER_MODEL=openai/gpt-4.1-mini`). Each task sees dated claims and source links from reports already saved for that job. Discovery starts the homepage scrape, web searches and a Google identity lookup together. Late Google hints are discarded. Follow-ups can start while History is still running. Verification waits for all tasks. Social posts can support milestones but earn no points on their own. Only verbatim quotes with valid in-year dates and retrieved source URLs reach review. History requests Wayback captures near January and December and stores hosted screenshot references when available.
 
 ### Run a job locally
 
@@ -131,10 +135,10 @@ npm run research -- langfuse.com 2026
 npm run research -- --resume <job-id>
 ```
 
-The CLI prints a job ID and progress to stderr, then the stored JSON to stdout. Resume continues from saved tasks. For the API, also set a private random `PIPELINE_API_TOKEN` and start Next. Each Node process runs a background worker when all keys are present. The landing page remains independent.
+The CLI prints a job ID and progress to stderr, then the stored JSON to stdout. Resume continues from saved tasks. For the API, also set a private random `PIPELINE_API_TOKEN` and start Next. Each Node process runs a background worker when all keys are present. The worker starts with the database and research provider keys. The landing page uses public `/api/wrap` to start current-year jobs and poll a limited view by job ID. Concurrent submissions for one domain share an active job. The private token only enables the full jobs API below.
 
 - Send `Authorization: Bearer <token>` on both requests. Keep the token server-side.
 - `POST /api/jobs` with JSON `{"domain":"example.com","year":2026}` returns HTTP 202 and `{id}`. Year defaults to the current UTC year.
 - Poll `GET /api/jobs?id=<id>` every few seconds until `result` is set. Inspect `tasks`, `screening`, `reports` and `cards`. Match card evidence IDs to report evidence for quotes and source URLs.
 
-A full run uses discovery, six parallel specialists, up to two follow-ups and one combined fact-check and writing call. `remainingCredits` counts internal task slots, not the provider bill. Reports include model token usage when available. Model verification can miss context, so check the sources before publishing. Screenshot links are hosted by Olostep and may expire.
+A full run uses discovery, five parallel specialists, up to two follow-ups and one combined fact-check and writing call. `remainingCredits` counts internal task slots, not the provider bill. Reports include model token usage when available. Model verification can miss context, so check the sources before publishing. Screenshot links are hosted by Olostep and may expire.

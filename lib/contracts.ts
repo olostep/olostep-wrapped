@@ -7,7 +7,6 @@ export const AgentSchema = z.enum([
   "discovery",
   "product",
   "people",
-  "social",
   "events",
   "media",
   "history",

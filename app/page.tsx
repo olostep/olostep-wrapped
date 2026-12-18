@@ -10,13 +10,8 @@ import Image from "next/image";
 
 import { type DnsResult, isDomain, normalizeDomain } from "../lib/domain";
 
-const SOURCES = [
-  "X posts",
-  "LinkedIn",
-  "Headcount",
-  "Changelog",
-  "Web archive",
-];
+import AdTransparency from "./ad-transparency";
+import { Research } from "./research";
 
 const STORY_MS = 6500;
 const SLIDES = ["intro", "team", "shipped", "site", "share"] as const;
@@ -48,6 +43,13 @@ function domainParam() {
 }
 
 export default function Home() {
+  const [tab, setTab] = useState("wrapped");
+  const [attempt, setAttempt] = useState(0);
+  const resume = useSyncExternalStore(
+    noSubscribe,
+    () => new URLSearchParams(window.location.search).get("job") ?? "",
+    () => "",
+  );
   const fromUrl = useSyncExternalStore(noSubscribe, domainParam, () => "");
   const [typed, setRaw] = useState<string | null>(null); // null until they type
   const [error, setError] = useState("");
@@ -96,7 +98,10 @@ export default function Home() {
   const hint = error
     ? { text: error, tone: "text-red-700" }
     : reading
-      ? { text: `Reading the public record for ${reading}…`, tone: "text-mute" }
+      ? {
+          text: `Research for ${reading} · See progress and results`,
+          tone: "text-mute",
+        }
       : dnsHint(dnsStatus, preview);
 
   function onSubmit(event: FormEvent) {
@@ -108,6 +113,9 @@ export default function Home() {
       return;
     }
     setError("");
+    history.replaceState(null, "", "/");
+    setAttempt((n) => n + 1);
+    setRaw(next);
     setReading(next);
   }
 
@@ -116,86 +124,112 @@ export default function Home() {
       <header className="sticky top-0 z-20 h-[57px] border-b border-black/8 bg-white/80 backdrop-blur-sm md:h-[66px]">
         <div className="page-width flex h-full items-center justify-between">
           <div className="flex items-center gap-2.5 sm:gap-4">
-            <Wordmark className="w-20 sm:w-25" />
-            <span className="border-l border-black/20 pl-2.5 font-display text-base tracking-tight sm:pl-4 sm:text-lg">
-              Wrapped
-            </span>
+            <Wordmark className="w-20 max-[350px]:w-17 sm:w-25" />
+            <select
+              aria-label="Concepts"
+              value={tab}
+              onChange={(event) => setTab(event.target.value)}
+              className="cursor-pointer border-l border-black/20 pl-2 font-display text-base tracking-tight hover:text-brand [field-sizing:content] sm:pl-3 sm:text-lg"
+              style={tab === "wrapped" ? { maxWidth: "6.25em" } : undefined}
+            >
+              <option value="wrapped">Wrapped</option>
+              <option value="ads">Ad Transparency</option>
+            </select>
           </div>
-          <a
-            href="#inside"
-            className="inline-flex h-8 items-center rounded-full border border-gray-200 bg-white px-3 text-sm transition-colors hover:bg-beige sm:px-4"
-          >
-            What’s inside
-          </a>
+          {tab === "wrapped" && (
+            <a
+              href="#inside"
+              className="inline-flex h-8 items-center rounded-full border border-gray-200 bg-white px-3 text-sm transition-colors hover:bg-beige max-[350px]:px-2 sm:px-4"
+            >
+              What’s inside
+            </a>
+          )}
         </div>
       </header>
-      <main>
-        <div className="hero page-width">
-          <section className="min-w-0">
-            <h1 className="hero-title font-display">
-              Your startup’s
-              <br />
-              year, <span className="text-brand">wrapped.</span>
-            </h1>
-            <p className="mt-6 max-w-[26em] text-lg leading-[1.5] text-secondary sm:text-xl">
-              Enter your domain to turn a year of launches, new hires, and
-              public posts into a shareable 2026 recap.
-            </p>
-            <form onSubmit={onSubmit} className="mt-8 max-w-[32rem] sm:mt-10">
-              <label htmlFor="domain" className="sr-only">
-                Company domain
-              </label>
-              <div className="domain-box">
-                <Globe className="size-5 shrink-0 text-mute" />
-                <input
-                  id="domain"
-                  name="domain"
-                  value={raw}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  autoComplete="off"
-                  inputMode="url"
-                  spellCheck={false}
-                  placeholder="yourcompany.com"
-                  aria-describedby="domain-hint"
-                  aria-invalid={!!error}
-                  onChange={(event) => {
-                    setRaw(event.target.value);
-                    if (error) setError("");
-                    if (reading) setReading(null);
-                  }}
-                  className="min-w-0 flex-1 py-3 outline-none placeholder:text-[#838891] sm:text-lg"
-                />
-                {dnsStatus !== "idle" && (
-                  <span
-                    aria-hidden
-                    className={
-                      dnsStatus === "checking"
-                        ? "size-2 shrink-0 rounded-full bg-mute motion-safe:animate-pulse"
-                        : dnsStatus === "ok"
-                          ? "size-2 shrink-0 rounded-full bg-emerald-600"
-                          : "size-2 shrink-0 rounded-full bg-red-600"
-                    }
-                  />
-                )}
-                <button type="submit" className="primary-button">
-                  Wrap my year <Arrow />
-                </button>
-              </div>
-              <p
-                id="domain-hint"
-                className={`mt-3 text-sm wrap-anywhere ${hint.tone}`}
-                aria-live="polite"
-              >
-                {hint.text}
-              </p>
-            </form>
-          </section>
-          <StoryPreview domain={domain} reading={reading} />
+      {tab === "ads" ? (
+        <div className="page-width min-h-dvh">
+          <AdTransparency initialDomain={reading ?? preview} />
         </div>
-        <Bands />
-        <WhatsInside />
-      </main>
+      ) : (
+        <main>
+          <div className="hero page-width">
+            <section className="min-w-0">
+              <h1 className="hero-title font-display">
+                Your startup’s
+                <br />
+                year, <span className="text-brand">wrapped.</span>
+              </h1>
+              <p className="mt-6 max-w-[26em] text-lg leading-[1.5] text-secondary sm:text-xl">
+                Enter your domain to turn a year of launches, new hires, and
+                public posts into a shareable 2026 recap.
+              </p>
+              <form onSubmit={onSubmit} className="mt-8 max-w-[32rem] sm:mt-10">
+                <label htmlFor="domain" className="sr-only">
+                  Company domain
+                </label>
+                <div className="domain-box">
+                  <Globe className="size-5 shrink-0 text-mute" />
+                  <input
+                    id="domain"
+                    name="domain"
+                    value={raw}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    autoComplete="off"
+                    inputMode="url"
+                    spellCheck={false}
+                    placeholder="yourcompany.com"
+                    aria-describedby="domain-hint"
+                    aria-invalid={!!error}
+                    onChange={(event) => {
+                      setRaw(event.target.value);
+                      if (error) setError("");
+                      if (reading) {
+                        history.replaceState(null, "", "/");
+                        setReading(null);
+                      }
+                    }}
+                    className="min-w-0 flex-1 py-3 outline-none placeholder:text-[#838891] sm:text-lg"
+                  />
+                  {dnsStatus !== "idle" && (
+                    <span
+                      aria-hidden
+                      className={
+                        dnsStatus === "checking"
+                          ? "size-2 shrink-0 rounded-full bg-mute motion-safe:animate-pulse"
+                          : dnsStatus === "ok"
+                            ? "size-2 shrink-0 rounded-full bg-emerald-600"
+                            : "size-2 shrink-0 rounded-full bg-red-600"
+                      }
+                    />
+                  )}
+                  <button type="submit" className="primary-button">
+                    Wrap my year <Arrow />
+                  </button>
+                </div>
+                <p
+                  id="domain-hint"
+                  className={`mt-3 text-sm wrap-anywhere ${hint.tone}`}
+                  aria-live="polite"
+                >
+                  {hint.text}
+                </p>
+              </form>
+            </section>
+            {reading ? (
+              <Research
+                key={reading + attempt}
+                domain={reading}
+                resume={submitted === undefined ? resume : ""}
+              />
+            ) : (
+              <StoryPreview domain={domain} />
+            )}
+          </div>
+          <Bands />
+          <WhatsInside />
+        </main>
+      )}
       <footer className="border-t border-black/10 bg-beige">
         <div className="page-width flex items-center justify-between gap-4 py-9 text-sm text-secondary">
           <Wordmark />
@@ -260,13 +294,7 @@ function subscribeToMotion(notify: () => void) {
   return () => media.removeEventListener("change", notify);
 }
 
-function StoryPreview({
-  domain,
-  reading,
-}: {
-  domain: string;
-  reading: string | null;
-}) {
+function StoryPreview({ domain }: { domain: string }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState<boolean | null>(null);
   const reduced = useSyncExternalStore(
@@ -292,32 +320,30 @@ function StoryPreview({
         </div>
         <div className="poster poster-front">
           <div className="absolute inset-x-[7%] top-[4%] z-10">
-            {!reading && (
-              <div className="flex gap-1">
-                {SLIDES.map((name, i) => (
-                  <div
-                    key={name}
-                    className="h-0.5 flex-1 overflow-hidden rounded-full bg-white/30"
-                  >
-                    {i <= index && (
-                      <div
-                        key={index}
-                        className={
-                          i === index
-                            ? "story-fill h-full bg-white"
-                            : "h-full bg-white"
-                        }
-                        style={{
-                          animationDuration: STORY_MS + "ms",
-                          animationPlayState: playing ? "running" : "paused",
-                        }}
-                        onAnimationEnd={i === index ? () => step(1) : undefined}
-                      />
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
+            <div className="flex gap-1">
+              {SLIDES.map((name, i) => (
+                <div
+                  key={name}
+                  className="h-0.5 flex-1 overflow-hidden rounded-full bg-white/30"
+                >
+                  {i <= index && (
+                    <div
+                      key={index}
+                      className={
+                        i === index
+                          ? "story-fill h-full bg-white"
+                          : "h-full bg-white"
+                      }
+                      style={{
+                        animationDuration: STORY_MS + "ms",
+                        animationPlayState: playing ? "running" : "paused",
+                      }}
+                      onAnimationEnd={i === index ? () => step(1) : undefined}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
             <div className="mt-[5%] flex items-center justify-between">
               <Image
                 src="/olostep-wordmark-white.svg"
@@ -326,80 +352,69 @@ function StoryPreview({
                 alt="Olostep"
                 className="w-[27%]"
               />
-              {!reading && (
-                <button
-                  type="button"
-                  className="-m-2.5 grid size-10 cursor-pointer place-items-center rounded-full hover:bg-white/15"
-                  aria-label={playing ? "Pause story" : "Play story"}
-                  onClick={() => setPaused(playing)}
+              <button
+                type="button"
+                className="-m-2.5 grid size-10 cursor-pointer place-items-center rounded-full hover:bg-white/15"
+                aria-label={playing ? "Pause story" : "Play story"}
+                onClick={() => setPaused(playing)}
+              >
+                <svg
+                  aria-hidden
+                  className="size-5"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
                 >
-                  <svg
-                    aria-hidden
-                    className="size-5"
-                    viewBox="0 0 20 20"
-                    fill="currentColor"
-                  >
-                    <path
-                      d={
-                        playing
-                          ? "M5 3h3.5v14H5zm7 0h3.5v14H12z"
-                          : "M5 2l12 8-12 8z"
-                      }
-                    />
-                  </svg>
-                </button>
-              )}
+                  <path
+                    d={
+                      playing
+                        ? "M5 3h3.5v14H5zm7 0h3.5v14H12z"
+                        : "M5 2l12 8-12 8z"
+                    }
+                  />
+                </svg>
+              </button>
             </div>
           </div>
-          {reading ? (
-            <Reading domain={reading} />
-          ) : (
-            <>
-              <SlideView key={slide} slide={slide} />
-              <p className="absolute inset-x-[8%] bottom-[5%] flex items-center gap-2 text-[5cqw]">
-                <Globe className="size-[5.5cqw] shrink-0" />
-                <span className="truncate">{domain}</span>
-              </p>
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-hidden
-                className="absolute inset-y-[16%] left-0 w-1/3 cursor-w-resize"
-                onClick={() => step(-1)}
-              />
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-hidden
-                className="absolute inset-y-[16%] right-0 w-2/3 cursor-e-resize"
-                onClick={() => step(1)}
-              />
-            </>
-          )}
+
+          <SlideView key={slide} slide={slide} />
+          <p className="absolute inset-x-[8%] bottom-[5%] flex items-center gap-2 text-[5cqw]">
+            <Globe className="size-[5.5cqw] shrink-0" />
+            <span className="truncate">{domain}</span>
+          </p>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden
+            className="absolute inset-y-[16%] left-0 w-1/3 cursor-w-resize"
+            onClick={() => step(-1)}
+          />
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden
+            className="absolute inset-y-[16%] right-0 w-2/3 cursor-e-resize"
+            onClick={() => step(1)}
+          />
         </div>
       </div>
       <div className="mt-8 flex h-9 items-center justify-center gap-3 text-sm text-secondary">
-        {!reading && (
-          <>
-            <button
-              type="button"
-              aria-label="Previous story"
-              className="story-button"
-              onClick={() => step(-1)}
-            >
-              <Arrow className="size-4.5 rotate-180" />
-            </button>
-            Sample story
-            <button
-              type="button"
-              aria-label="Next story"
-              className="story-button"
-              onClick={() => step(1)}
-            >
-              <Arrow className="size-4.5" />
-            </button>
-          </>
-        )}
+        <button
+          type="button"
+          aria-label="Previous story"
+          className="story-button"
+          onClick={() => step(-1)}
+        >
+          <Arrow className="size-4.5 rotate-180" />
+        </button>
+        Sample story
+        <button
+          type="button"
+          aria-label="Next story"
+          className="story-button"
+          onClick={() => step(1)}
+        >
+          <Arrow className="size-4.5" />
+        </button>
       </div>
     </section>
   );
@@ -565,26 +580,6 @@ function SlideView({ slide }: { slide: Slide }) {
         </div>
       );
   }
-}
-
-function Reading({ domain }: { domain: string }) {
-  return (
-    <div role="status" className="story-body">
-      <p className="text-[6cqw] tracking-tight">Reading the public record</p>
-      <p className="mt-[4%] truncate">{domain}</p>
-      <ul className="mt-[10%]">
-        {SOURCES.map((source) => (
-          <li
-            key={source}
-            className="flex items-center justify-between border-t border-white/30 py-[4%] text-[5.5cqw] tracking-normal"
-          >
-            {source}
-            <span className="size-2 rounded-full bg-white motion-safe:animate-pulse" />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 function Bands() {

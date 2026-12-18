@@ -4,6 +4,7 @@
 import "server-only";
 import { z } from "zod";
 import { env } from "./env";
+import { type AdPlatformId, adsUrl, decodeAds } from "./ads";
 import { traceTool } from "./tracing";
 
 const TIMEOUT_MS = 90_000;
@@ -206,6 +207,68 @@ export function capture(url: string, signal: AbortSignal, screenshot = false) {
           data.result.markdown_content,
           data.result.screenshot_hosted_url ?? null,
         );
+      },
+    ),
+  );
+}
+
+const googleResponse = z.object({
+  result: z.object({ json_content: z.string() }),
+});
+const organicResults = z.object({
+  organic: z.array(
+    z.object({ title: z.string(), snippet: z.string().nullish() }),
+  ),
+});
+
+// Search snippets help identify the business but cannot be cited as evidence.
+export function googleHints(domain: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ q: domain, gl: "us", hl: "en" });
+  return traceTool("olostep.google", { domain }, () =>
+    post(
+      "scrapes",
+      {
+        url_to_scrape: `https://www.google.com/search?${query}`,
+        formats: ["json"],
+        parser: { id: "@olostep/google-search" },
+        wait_before_scraping: 0,
+      },
+      signal,
+      (raw) => {
+        const data = googleResponse.parse(raw);
+        return organicResults
+          .parse(JSON.parse(data.result.json_content))
+          .organic.slice(0, 5)
+          .map(({ title, snippet }) =>
+            [title, snippet].join(" ").slice(0, 250),
+          );
+      },
+    ),
+  );
+}
+
+/** A domain's ads on one Google platform: the first page, up to 100 ads. */
+export function googleAds(
+  domain: string,
+  platform: AdPlatformId,
+  signal: AbortSignal,
+) {
+  const url = adsUrl(domain, platform);
+  return traceTool("olostep.ads", { url }, (tool) =>
+    post(
+      "scrapes",
+      {
+        url_to_scrape: url,
+        formats: ["json"],
+        parser: { id: "@olostep/google-ads-transparency" },
+      },
+      signal,
+      (raw) => {
+        const data = decodeAds(raw);
+        tool.update({
+          metadata: { credits: data.credits, ads: data.ads.length },
+        });
+        return data;
       },
     ),
   );

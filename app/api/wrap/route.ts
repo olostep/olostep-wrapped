@@ -1,0 +1,67 @@
+import { ensureWorker } from "../../../lib/pipeline/worker";
+import { z } from "zod";
+import { env } from "../../../lib/env";
+import { isPublicDomain } from "../../../lib/domain";
+import { input, readJob, startJob } from "../../../lib/pipeline/store";
+
+function unavailable() {
+  return Response.json(
+    { error: "Research is unavailable. Try again later." },
+    { status: 503 },
+  );
+}
+
+export async function POST(request: Request) {
+  if (!env.DATABASE_URL || !env.OPENROUTER_API_KEY) return unavailable();
+  if (
+    request.headers.get("sec-fetch-site") === "cross-site" ||
+    request.headers.get("content-type") !== "application/json"
+  )
+    return new Response(null, { status: 403 });
+  const body = z
+    .object({ domain: z.string() })
+    .safeParse(await request.json().catch(() => null));
+  const parsed = input.safeParse({ domain: body.data?.domain });
+  if (!parsed.success || !isPublicDomain(parsed.data.domain))
+    return Response.json({ error: "Enter a public domain." }, { status: 400 });
+  await ensureWorker();
+  const id = await startJob(parsed.data, true);
+  return Response.json({ id }, { status: 202 });
+}
+
+export async function GET(request: Request) {
+  if (!env.DATABASE_URL || !env.OPENROUTER_API_KEY) return unavailable();
+  const id = z.uuid().safeParse(new URL(request.url).searchParams.get("id"));
+  if (!id.success) return new Response(null, { status: 400 });
+  await ensureWorker();
+  const job = await readJob(id.data);
+  if (!job) return new Response(null, { status: 404 });
+  const { domain, company, stage, result, reason, reports, tasks, cards } = job;
+  const evidence = Object.values(reports).flatMap((r) => r.evidence);
+  return Response.json(
+    {
+      domain,
+      company,
+      stage,
+      result,
+      reason,
+      tasks: tasks.map(({ id, agent, status, parentTaskId, question }) => ({
+        id,
+        agent,
+        status,
+        parentTaskId,
+        question: parentTaskId ? question : null,
+        findings: reports[id]?.evidence.length ?? 0,
+        sources: reports[id]?.sources.length ?? 0,
+      })),
+      cards: cards.map(({ headline, copy, evidenceIds }) => ({
+        headline,
+        copy,
+        sources: evidence
+          .filter((e) => evidenceIds.includes(e.id))
+          .map((e) => e.sourceUrl),
+      })),
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
