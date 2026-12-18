@@ -352,8 +352,10 @@ export function loadTheme(domain: string) {
   if (!pending) {
     pending = (async () => {
       const url = `/api/brand?domain=${encodeURIComponent(domain)}`;
-      let res = await fetch(url).catch(() => null);
-      if (!res?.ok) res = await fetch(url); // one retry
+      // Bounded: the play button waits for this.
+      const get = () => fetch(url, { signal: AbortSignal.timeout(20_000) });
+      let res = await get().catch(() => null);
+      if (!res?.ok) res = await get(); // one retry
       if (!res.ok) return null;
       const brand = (await res.json()) as Brand;
       const [icon, logo] = await Promise.all([
@@ -364,8 +366,8 @@ export function loadTheme(domain: string) {
       if ((brand.icon && !icon.ok) || (brand.logo && !logo.ok))
         cache.delete(domain);
       const theme = themeFor(brand, icon, logo);
-      // Warm the cache so the intro and the cover never wait on these.
-      if (theme.image) new window.Image().src = theme.image;
+      // The cover art is part of the rebrand too: wait until it has loaded or failed.
+      if (theme.image) await sample(theme.image);
       return theme;
     })().catch(() => null);
     cache.set(domain, pending);

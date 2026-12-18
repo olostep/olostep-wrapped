@@ -94,7 +94,11 @@ export default function GreatestHits({
       })
         .then((res) => res.json() as Promise<DnsResult>)
         .then((result) => setDns({ ...result, domain: preview }))
-        .catch(() => undefined);
+        .catch(() => {
+          // A failed check must not leave the play button waiting forever.
+          if (!controller.signal.aborted)
+            setDns({ ok: false, domain: preview });
+        });
     }, 350);
     return () => {
       clearTimeout(id);
@@ -119,6 +123,7 @@ export default function GreatestHits({
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (busy) return; // still rebranding
     const next = normalizeDomain(raw);
     if (!isDomain(next)) {
       setError("That needs to be a domain, like yourcompany.com");
@@ -377,8 +382,9 @@ function Landing({
                 </div>
                 <button
                   type="submit"
+                  disabled={!!busy}
                   aria-label="Press play"
-                  className={`group relative grid size-[4.6rem] shrink-0 cursor-pointer place-items-center rounded-full bg-tomato text-wax transition-[transform,background-color] duration-500 hover:scale-105 active:scale-95 sm:size-20 ${theme ? "ring-2 ring-cream/50" : ""}`}
+                  className={`group relative grid size-[4.6rem] shrink-0 cursor-pointer place-items-center rounded-full bg-tomato text-wax transition-[transform,background-color,opacity] duration-500 hover:scale-105 active:scale-95 disabled:cursor-wait disabled:opacity-50 disabled:hover:scale-100 sm:size-20 ${theme ? "ring-2 ring-cream/50" : ""}`}
                   style={theme ? { backgroundColor: theme.sleeve } : undefined}
                 >
                   <span className="absolute inset-0 rounded-full border-2 border-dashed border-wax/30 gh-spin-slow" />
