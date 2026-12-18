@@ -44,14 +44,14 @@ function domainParam() {
 
 export default function Home() {
   const [chosen, setTab] = useState<Experiment | null>(null);
-  // ?exp=hits opens an experiment directly, so its job links come back to it.
+  // ?exp=wrapped opens another theme directly, so its job links come back to it.
   const expParam = useSyncExternalStore(
     noSubscribe,
     () => new URLSearchParams(window.location.search).get("exp") ?? "",
     () => "",
   );
   const tab: Experiment =
-    chosen ?? EXPERIMENTS.find((e) => e.id === expParam)?.id ?? "wrapped";
+    chosen ?? EXPERIMENTS.find((e) => e.id === expParam)?.id ?? "hits";
   const [attempt, setAttempt] = useState(0);
   const [splash, setSplash] = useState<{
     domain: string;
@@ -125,7 +125,7 @@ export default function Home() {
       return;
     }
     setError("");
-    history.replaceState(null, "", "/");
+    history.replaceState(null, "", "/?exp=wrapped");
     setAttempt((n) => n + 1);
     setRaw(next);
     setReading(next);
@@ -235,7 +235,7 @@ export default function Home() {
                       setRaw(event.target.value);
                       if (error) setError("");
                       if (reading) {
-                        history.replaceState(null, "", "/");
+                        history.replaceState(null, "", "/?exp=wrapped");
                         setReading(null);
                       }
                     }}
@@ -283,9 +283,9 @@ export default function Home() {
 
 // Concepts we're trying out. The bar sits above the site and isn't part of either experience.
 const EXPERIMENTS = [
+  { id: "hits", label: "Greatest Hits" },
   { id: "wrapped", label: "Wrapped" },
   { id: "ads", label: "Ad Transparency" },
-  { id: "hits", label: "Greatest Hits" },
   { id: "pack", label: "Holo Pack" },
   { id: "splash", label: "Splash Lab" },
 ] as const;

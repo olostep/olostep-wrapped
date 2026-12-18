@@ -168,7 +168,9 @@ export function Research({
   domain: string;
   resume: string;
 }) {
-  const { run, error, retry } = useResearchRun(domain, resume);
+  const { run, error, retry } = useResearchRun(domain, resume, {
+    exp: "wrapped",
+  });
   const tasks = [...(run?.tasks ?? [])].sort(
     (a, b) => taskOrder(a) - taskOrder(b),
   );
