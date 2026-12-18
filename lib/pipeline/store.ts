@@ -119,8 +119,9 @@ export async function readJob(id: string) {
     { state: State }[]
   >`select state from wrapped_jobs where id=${id}`;
   if (!row) return null;
-  const tasks =
-    await sql`select task,status,attempts from wrapped_tasks where job_id=${id} order by id`;
+  const tasks = await sql<
+    { task: Work; status: string; attempts: number }[]
+  >`select task,status,attempts from wrapped_tasks where job_id=${id} order by id`;
   return {
     ...row.state,
     tasks: tasks.map((t) => ({
