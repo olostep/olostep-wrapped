@@ -6,6 +6,7 @@ import {
   type ReactNode,
   useEffect,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 import { type DnsResult, isDomain, normalizeDomain } from "../lib/domain";
@@ -24,7 +25,7 @@ type Slide = (typeof SLIDES)[number];
 
 type DnsStatus = "idle" | "checking" | "ok" | "fail";
 
-function dnsHint(status: DnsStatus, domain: string, ip = "") {
+function dnsHint(status: DnsStatus, domain: string) {
   switch (status) {
     case "idle":
       return {
@@ -32,11 +33,11 @@ function dnsHint(status: DnsStatus, domain: string, ip = "") {
         tone: "text-mute",
       };
     case "checking":
-      return { text: `Looking up ${domain}…`, tone: "text-mute" };
+      return { text: `Checking ${domain}…`, tone: "text-mute" };
     case "ok":
-      return { text: `✓ ${domain} is live at ${ip}`, tone: "text-lime" };
+      return { text: `✓ ${domain} is live`, tone: "text-lime" };
     case "fail":
-      return { text: `No A record for ${domain}. Typo?`, tone: "text-pink" };
+      return { text: `Can't find ${domain}. Typo?`, tone: "text-pink" };
   }
 }
 
@@ -81,17 +82,35 @@ function DnsLight({ status }: { status: DnsStatus }) {
   );
 }
 
+// ?domain=acme.com (or a full URL) fills the field and starts, so a link can target a site.
+// Read as an external store: "" on the server, the real value once hydrated.
+const noSubscribe = () => () => undefined;
+function domainParam() {
+  return new URLSearchParams(window.location.search).get("domain") ?? "";
+}
+
 function delay(ms: number): CSSProperties {
   return { animationDelay: `${ms}ms` };
 }
 
 export default function Home() {
-  const [raw, setRaw] = useState("");
+  const fromUrl = useSyncExternalStore(noSubscribe, domainParam, () => "");
+  const [typed, setRaw] = useState<string | null>(null); // null until they type
   const [error, setError] = useState("");
-  const [reading, setReading] = useState<string | null>(null);
+  // undefined until they type or submit: until then a valid ?domain= starts on its own.
+  const [submitted, setReading] = useState<string | null>();
+  const urlTarget = normalizeDomain(fromUrl);
+  // A full URL in the link shows as its bare domain, next to the "https://" prefix.
+  const raw = typed ?? (isDomain(urlTarget) ? urlTarget : fromUrl);
+  const reading =
+    submitted === undefined
+      ? isDomain(urlTarget)
+        ? urlTarget
+        : null
+      : submitted;
 
-  const typed = normalizeDomain(raw);
-  const preview = isDomain(typed) ? typed : "";
+  const typedDomain = normalizeDomain(raw);
+  const preview = isDomain(typedDomain) ? typedDomain : "";
   const domain = reading ?? (preview || "yourcompany.com");
   const [dns, setDns] = useState<(DnsResult & { domain: string }) | null>(null);
 
@@ -124,7 +143,7 @@ export default function Home() {
     ? { text: error, tone: "text-pink" }
     : reading
       ? { text: `Reading the public record for ${reading}…`, tone: "text-mute" }
-      : dnsHint(dnsStatus, preview, dns?.addresses[0]);
+      : dnsHint(dnsStatus, preview);
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();

@@ -20,4 +20,4 @@ export function isDomain(value: string) {
 }
 
 /** Response of GET /api/dns. */
-export type DnsResult = { ok: boolean; addresses: string[] };
+export type DnsResult = { ok: boolean };
