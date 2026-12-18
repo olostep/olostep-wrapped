@@ -48,11 +48,11 @@ Before dispatching the full set of agents, check the company site and search for
 
 Score each signal once, up to 15 points. Five reposts of one launch earn three product points. An exhibitor list is a lead until participation is confirmed.
 
-| Score | Screening  | Next step                                                         |
-| ----- | ---------- | ----------------------------------------------------------------- |
-| 0–2   | `skip`     | Stop after a completed search.                                    |
-| 3–5   | `targeted` | Follow the strongest leads with the relevant agents, then verify. |
-| 6–15  | `full`     | Dispatch the full research team, then verify.                     |
+| Score | Screening  | Next step                                                        |
+| ----- | ---------- | ---------------------------------------------------------------- |
+| 0–2   | `skip`     | Stop after a completed search.                                   |
+| 3–5   | `targeted` | Run all specialists, focusing searches on the strongest signals. |
+| 6–15  | `full`     | Dispatch the full research team, then verify.                    |
 
 Both research paths require **three distinct verified achievements** before `write`. Count separate events individually even though the events signal scores once. A launch covered by three sources is still one achievement. An active account alone is not an achievement. If the company is excluded, scores too low or falls short at verification, return `insufficient-evidence` and explain why. Retry failed lookups and keep incomplete screens pending. Do not treat a failed search as zero activity.
 
@@ -78,7 +78,13 @@ Use [companies.csv](datasets/companies.csv) for the real cohort and [eligibility
 
 ## How agents follow leads
 
-Discovery also searches X and LinkedIn for evidence of milestones. Each researcher receives claims, dates and links from completed reports in the same job. Parallel tasks do not wait for peers. Up to two follow-ups prioritize specialist leads and can start once only History remains. The editor waits for History and follow-ups. Each task must ground its own claims in retrieved sources.
+Discovery also searches X and LinkedIn for evidence of milestones. Each researcher receives claims, dates and links from completed reports in the same job. Parallel tasks do not wait for peers. Discovery runs five searches and checks the homepage. Each search requests ten pages. Product, People, Events and Media each run six to eight searches, reduced to five for topics outside a targeted screen’s signals. People can search two named founders individually. Discovery and Product also follow up to four company article links each. History checks two archive dates.
+
+Each search-based first-round task analyzes up to 46 pages. Specialists read batches of up to ten pages. Shared progress counts distinct URLs without tracking parameters or fragments and distinct hostnames without www. Parallel agents can read the same page. Only pages from successful extraction batches count.
+
+Below 150 distinct pages after the initial searches, Product, People, Events and Media each run one additional pass with two searches per quarter. Previously analyzed URLs are filtered out.
+
+Up to three rounds of two follow-ups prioritize distinct specialist leads and can start once only History remains. Each follow-up searches one lead. The editor waits for History and follow-ups. Each task must ground its own claims in retrieved sources.
 
 Suppose a founder posts “Great week in Berlin!” The orchestrator sends two agents to [search through Olostep](https://docs.olostep.com/features/search.md).
 

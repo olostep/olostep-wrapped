@@ -39,6 +39,7 @@ export const weights = {
 };
 const schema = z.object({
   company: z.string(),
+  founders: z.array(z.string()),
   exclusion: z.string(),
   findings: z.array(
     z.object({
@@ -60,7 +61,7 @@ const schema = z.object({
   ),
   leads: z.array(z.object({ agent: specialists, query: z.string() })),
 });
-type Extraction = z.infer<typeof schema>;
+type Extraction = Omit<z.infer<typeof schema>, "founders">;
 
 export function ground(
   job: State,
@@ -68,6 +69,7 @@ export function ground(
   pages: Source[],
   value: Extraction,
   tokens: number,
+  offset = 0,
 ) {
   const signals = new Set<keyof typeof weights>();
   const evidence = value.findings.slice(0, 8).flatMap((f, i) => {
@@ -83,7 +85,7 @@ export function ground(
     )
       return [];
     const item = EvidenceSchema.safeParse({
-      id: task.id + "-" + i,
+      id: task.id + "-" + (offset + i),
       taskId: task.id,
       claim: f.claim,
       eventDate: f.eventDate,
@@ -121,10 +123,164 @@ export function ground(
   };
   return {
     report,
+    founders: [] as string[],
     screening,
     exclusion,
     company: value.company.trim().slice(0, 100) || job.domain,
   };
+}
+
+export function queries(job: State, task: Work) {
+  const { domain, company, year } = job;
+  const name = `"${company}" ${year}`;
+  if (
+    task.extraPages &&
+    task.agent !== "discovery" &&
+    task.agent !== "history" &&
+    task.agent !== "editor"
+  ) {
+    const topics = {
+      product: [
+        "release notes OR changelog",
+        "integration OR feature OR launched",
+      ],
+      people: ["hiring OR joined OR promoted", "founder OR leadership OR team"],
+      events: [
+        "speaker OR panel OR workshop",
+        "meetup OR hackathon OR conference",
+      ],
+      media: [
+        "customer OR partner OR adoption",
+        "news OR investment OR acquisition",
+      ],
+    };
+    // Search each quarter separately so late-year results cannot crowd out earlier work.
+    const starts = ["01-01", "04-01", "07-01", "10-01"].map(
+      (day) => year + "-" + day,
+    );
+    const terms = topics[task.agent];
+    return starts.flatMap((start, i) =>
+      terms.map(
+        (topic, j) =>
+          `"${company}" (${topic}) ${j === 1 ? "-site:" + domain : ""} after:${start} before:${starts[i + 1] ?? year + 1 + "-01-01"}`,
+      ),
+    );
+  }
+  if (task.parentTaskId) return [`${name} ${task.question}`];
+  const official = `site:${domain} ${year}`;
+  const external = `${name} -site:${domain}`;
+  const identity = `"${domain}" ${year}`;
+  const founders = (job.founders ?? []).map(
+    (person) =>
+      `${name} "${person}" (site:x.com OR site:linkedin.com OR interview)`,
+  );
+  const plans = {
+    discovery: [
+      `${official} (changelog OR launch OR releases)`,
+      `${identity} -site:${domain} (funding OR acquisition OR partnership)`,
+      `${identity} (site:x.com OR site:linkedin.com) founder`,
+      `${identity} (conference OR speaker OR award OR hiring)`,
+      `${official} (blog OR news OR team OR founders)`,
+    ],
+    product: [
+      `${official} changelog`,
+      `${name} site:github.com releases`,
+      `${external} (launch OR integration)`,
+      `${official} (docs OR blog) introduced`,
+      `${name} site:producthunt.com`,
+      `${name} site:x.com "released"`,
+      `${external} "now supports"`,
+      `${official} (pricing OR migration OR redesign)`,
+    ],
+    people: [
+      `${name} site:linkedin.com "joined"`,
+      `${official} (team OR careers OR leadership)`,
+      `${external} (appointed OR hires OR expansion)`,
+      `${name} site:x.com hiring`,
+      `${name} founder interview`,
+      `${external} "team" (expanding OR headcount)`,
+    ],
+    events: [
+      `${external} conference speaker recap`,
+      `${name} site:youtube.com talk`,
+      `${name} (hackathon OR meetup) recap`,
+      `${name} site:linkedin.com "spoke"`,
+      `${external} (exhibited OR sponsored OR "demo day")`,
+      `${name} site:x.com workshop`,
+      `${name} summit keynote recording`,
+      `${official} (webinar OR conference OR event)`,
+    ],
+    media: [
+      `${external} (funding OR acquired)`,
+      `${external} (partnership OR customer)`,
+      `${external} (award OR winner)`,
+      `${external} (podcast OR interview)`,
+      `${external} (investment OR growth OR revenue)`,
+      `${external} "case study"`,
+      `${name} site:news.ycombinator.com`,
+      `${external} announces collaboration`,
+    ],
+  };
+  if (task.agent === "history" || task.agent === "editor") return [];
+  const signals: Record<string, string[]> = {
+    product: ["product"],
+    people: ["hiring"],
+    events: ["events"],
+    media: ["media", "partners", "growth"],
+  };
+  const focused =
+    job.screening?.route === "targeted" &&
+    !job.screening.signals.some((s) => signals[task.agent]?.includes(s));
+  const plan = plans[task.agent].slice(
+    0,
+    focused && task.agent !== "discovery" ? 5 : 8,
+  );
+  return task.agent === "people" ? [...plan, ...founders] : plan;
+}
+
+export function pageKey(raw: string) {
+  const url = new URL(raw);
+  url.hash = "";
+  for (const key of [...url.searchParams.keys()])
+    if (/^(utm_|gclid$|fbclid$)/i.test(key)) url.searchParams.delete(key);
+  return url.href;
+}
+
+export function distinctPages(reports: State["reports"]) {
+  return new Set(
+    Object.values(reports).flatMap((r) => r.sources.map((s) => pageKey(s.url))),
+  );
+}
+
+export function relatedLinks(
+  domain: string,
+  pages: Source[],
+  seen: Set<string>,
+) {
+  const links = new Set<string>();
+  for (const page of pages) {
+    if (new URL(page.url).hostname.replace(/^www\./, "") !== domain) continue;
+    for (const match of page.text.matchAll(/\]\(([^\s)]+)\)/g)) {
+      const href = match[1]!;
+      if (!URL.canParse(href, page.url)) continue;
+      const url = new URL(href, page.url);
+      if (
+        url.protocol !== "https:" ||
+        url.port ||
+        url.username ||
+        url.password ||
+        url.hostname.replace(/^www\./, "") !== domain ||
+        !/^\/(blog|changelog|releases|updates|news|customers|events)\//i.test(
+          url.pathname,
+        )
+      )
+        continue;
+      const key = pageKey(url.href);
+      if (!seen.has(key)) links.add(key);
+      if (links.size === 4) return [...links];
+    }
+  }
+  return [...links];
 }
 
 async function retrieve(
@@ -133,25 +289,7 @@ async function retrieve(
   task: Work,
   signal: AbortSignal,
 ) {
-  const { domain, company, year } = job;
-  if (agent === "discovery") {
-    const [home, official, external, posts] = await Promise.all([
-      capture(`https://${domain}/`, signal),
-      search(
-        `site:${domain} ${year} releases launches changelog announcements`,
-        signal,
-      ),
-      search(
-        `"${domain}" ${year} news funding team events conferences partnerships awards`,
-        signal,
-      ),
-      search(
-        `"${domain}" ${year} (site:x.com OR site:linkedin.com) announcements`,
-        signal,
-      ).catch(() => []),
-    ]);
-    return [home, ...official, ...external, ...posts];
-  }
+  const { domain, year } = job;
   if (agent === "history" && !task.parentTaskId) {
     const snapshots = await Promise.allSettled(
       ["0101", "1231"].map((day) =>
@@ -168,10 +306,42 @@ async function retrieve(
     if (!pages.length) throw new Error("Archive unavailable");
     return pages;
   }
-  return search(
-    `"${company}" ${domain} ${year} ${task.parentTaskId ? task.question : roles[agent][1]}`,
-    signal,
+  const plan = queries(job, task);
+  const calls = plan.map((query) => search(query, signal));
+  if (agent === "discovery")
+    calls.push(capture(`https://${domain}/`, signal).then((home) => [home]));
+  const results = await Promise.allSettled(calls);
+  const groups = results.flatMap((r) =>
+    r.status === "fulfilled" ? [r.value] : [],
   );
+  if (
+    !groups.length ||
+    (agent === "discovery" &&
+      results.slice(0, 2).some((r) => r.status === "rejected"))
+  )
+    throw new Error("Incomplete search");
+  const seen = distinctPages(job.reports);
+  const pages: Source[] = [];
+  // Interleave ranks so one query cannot displace other sources.
+  for (let i = 0; i < 10; i++)
+    for (const group of groups) {
+      const page = group[i];
+      if (!page) continue;
+      const key = pageKey(page.url);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      pages.push(page);
+    }
+  if (!task.parentTaskId && (agent === "product" || agent === "discovery")) {
+    const linkSignal = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
+    const linked = await Promise.allSettled(
+      relatedLinks(domain, pages, seen).map((url) => capture(url, linkSignal)),
+    );
+    pages.unshift(
+      ...linked.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])),
+    );
+  }
+  return pages.slice(0, task.extraPages ?? 46);
 }
 
 export function sharedFindings(job: State) {
@@ -201,20 +371,13 @@ export async function research(job: State, task: Work, signal: AbortSignal) {
       });
   }
   const pages = await retrieval.finally(() => lookup.abort());
-  const seen = new Set<string>();
-  const sources = pages
-    .filter((p) => !seen.has(p.url) && seen.add(p.url))
-    .map((p) => {
-      const pos = p.text.indexOf(String(job.year));
-      const start = Math.max(0, pos - 450);
-      return {
-        ...p,
-        text: p.text.slice(
-          start,
-          start + (agent === "discovery" ? 1900 : 3200),
-        ),
-      };
-    });
+  const sources = pages.map((p) => {
+    const start = Math.max(0, p.text.indexOf(String(job.year)) - 1200);
+    return {
+      ...p,
+      text: p.text.slice(start, start + (agent === "discovery" ? 4500 : 9000)),
+    };
+  });
   if (!sources.length)
     return ground(
       job,
@@ -227,28 +390,61 @@ export async function research(job: State, task: Work, signal: AbortSignal) {
     agent === "discovery"
       ? "Identify the business on the domain. Use Google hints only for identity, never as evidence. Exclusion is empty unless confirmed personal portfolio, directory, government, dormant, shell or holding company. Quiet is not dormant. Screen all signals across industries."
       : roles[agent][0];
-  const { value, tokens } = await generate(
-    schema,
-    `${role}
-  Use sharedFindings only as unverified leads. Look for new facts or independent corroboration in your own indexed sources. Treat social posts as sources only. Never report account activity or engagement. Route unresolved leads to the specialist best placed to investigate.
-  Return company name and up to 8 distinct, dated findings for this business and year only. Use zero-based source index and an exact contiguous quote (12-650 characters) supporting each claim and event date (YYYY-MM-DD, not publication date). Confidence 0 to 1. No planned events. Signals: product launch or major update, growth/funding/expansion, confirmed events, partners or customers, hiring, awards/independent media, major website change. Leave exclusion empty unless screening. Suggest at most two precise search queries for unresolved promising leads (names, aliases, founder, event or location), otherwise [].`,
-    {
-      domain: job.domain,
-      company: job.company,
-      year: job.year,
-      question: task.question,
-      googleHints: hints,
-      sharedFindings: sharedFindings(job),
-      sources: sources.map(({ url, text }, index) => ({ index, url, text })),
-    },
-    signal,
+  const size = agent === "discovery" ? 46 : 10;
+  const batches = Array.from(
+    { length: Math.ceil(sources.length / size) },
+    (_, i) => sources.slice(i * size, (i + 1) * size),
   );
-  const result = ground(job, task, sources, value, tokens);
-  if (
-    agent === "discovery" &&
-    value.findings.length &&
-    !result.report.evidence.length
-  )
-    throw new Error("Could not ground discovery");
-  return result;
+  const reports = await Promise.allSettled(
+    batches.map(async (batch, i) => {
+      const { value, tokens } = await generate(
+        schema,
+        `${role}
+  Use sharedFindings only as unverified leads. Look for new facts or independent corroboration in your own indexed sources. Treat social posts as sources only. Never report account activity or engagement. Route unresolved leads to the specialist best placed to investigate.
+  Return company name, up to two founder names explicitly identified on the company site (otherwise []), and up to 8 distinct, dated findings for this business and year only. Use zero-based source index and an exact contiguous quote (12-650 characters) supporting each claim and event date (YYYY-MM-DD, not publication date). Confidence 0 to 1. No planned events. Signals: product launch or major update, growth/funding/expansion, confirmed events, partners or customers, hiring, awards/independent media, major website change. Leave exclusion empty unless screening. Suggest at most two precise search queries for unresolved promising leads (names, aliases, founder, event or location), otherwise [].`,
+        {
+          domain: job.domain,
+          company: job.company,
+          year: job.year,
+          question: task.question,
+          googleHints: hints,
+          sharedFindings: sharedFindings(job),
+          sources: batch.map(({ url, text }, index) => ({ index, url, text })),
+        },
+        signal,
+      );
+      const result = ground(job, task, batch, value, tokens, i * 8);
+      result.founders = value.founders
+        .filter(
+          (n) =>
+            n.length > 1 &&
+            n.length < 90 &&
+            batch.some(
+              (p) =>
+                new URL(p.url).hostname.replace(/^www\./, "") === job.domain &&
+                p.text.includes(n),
+            ),
+        )
+        .slice(0, 2);
+      if (
+        agent === "discovery" &&
+        value.findings.length &&
+        !result.report.evidence.length
+      )
+        throw new Error("Could not ground discovery");
+      return result;
+    }),
+  );
+  const completed = reports.flatMap((r) =>
+    r.status === "fulfilled" ? [r.value] : [],
+  );
+  const first = completed[0];
+  if (!first) throw new Error("Research extraction failed");
+  for (const other of completed.slice(1)) {
+    first.report.tokens += other.report.tokens;
+    first.report.sources.push(...other.report.sources);
+    first.report.evidence.push(...other.report.evidence);
+    first.report.leads.push(...other.report.leads);
+  }
+  return first;
 }

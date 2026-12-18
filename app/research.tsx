@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 
 type Run = {
+  pages: number;
+  sites: number;
   domain: string;
   company: string;
   stage: string;
@@ -34,10 +36,14 @@ const order = [
   "events",
   "media",
   "history",
-  "follow-0",
-  "follow-1",
+  "extra",
+  "follow",
   "editor",
 ];
+
+function taskOrder(task: Run["tasks"][number]) {
+  return order.indexOf(task.id.split("-")[0]!);
+}
 
 export function Research({
   domain,
@@ -103,7 +109,7 @@ export function Research({
     };
   }, [domain, resume, retry]);
   const tasks = [...(run?.tasks ?? [])].sort(
-    (a, b) => order.indexOf(a.id) - order.indexOf(b.id),
+    (a, b) => taskOrder(a) - taskOrder(b),
   );
   const finished = tasks.filter((t) =>
     ["done", "failed"].includes(t.status),
@@ -166,13 +172,21 @@ export function Research({
         <details open={!complete} className="mt-5">
           <summary className="cursor-pointer text-sm">
             {finished}/{tasks.length} tasks finished · {count} findings
+            <span className="block text-xs text-secondary">
+              {run.pages} distinct pages across {run.sites} sites
+            </span>
           </summary>
           <ul className="mt-3 divide-y divide-black/10">
             {tasks.map((t) => (
               <li key={t.id} className="py-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <strong className="capitalize">
-                    {t.parentTaskId ? t.parentTaskId + " → " : ""}
+                    {t.id.startsWith("extra-")
+                      ? "Quarterly · "
+                      : t.parentTaskId
+                        ? (tasks.find((parent) => parent.id === t.parentTaskId)
+                            ?.agent ?? t.parentTaskId) + " → "
+                        : ""}
                     {t.agent}
                   </strong>
                   <span
@@ -188,7 +202,7 @@ export function Research({
                 )}
                 {t.status === "done" && t.agent !== "editor" && (
                   <p className="text-xs text-secondary">
-                    {t.sources} sources · {t.findings} findings
+                    {t.sources} pages · {t.findings} findings
                   </p>
                 )}
                 {t.agent === "discovery" && t.status === "running" && (

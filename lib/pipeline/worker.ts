@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { traceTask, traceStep, flushTracing } from "../tracing";
 import { env } from "../env";
-import { roles, research } from "./research";
+import { roles, research, distinctPages } from "./research";
 import { edit } from "./editor";
 import {
   claim,
@@ -11,17 +11,6 @@ import {
   type State,
   type Work,
 } from "./store";
-
-type Specialist = keyof typeof roles;
-const bySignal: Record<string, Specialist> = {
-  product: "product",
-  growth: "media",
-  events: "events",
-  hiring: "people",
-  media: "media",
-  partners: "media",
-  website: "history",
-};
 
 function stop(job: State, reason: string, failed = false): Work[] {
   job.reason = reason;
@@ -43,14 +32,12 @@ export function advance(
     if (!result) return stop(job, "Discovery incomplete. Retry the job.", true);
     job.screening = result.screening;
     job.company = result.company;
-    const { route, signals } = result.screening;
+    job.founders = result.founders;
+    const { route } = result.screening;
     if (route === "excluded" || route === "skip")
       return stop(job, result.exclusion || "Screening score below three");
     job.stage = "dispatch";
-    const agents =
-      route === "full"
-        ? (Object.keys(roles) as Specialist[])
-        : [...new Set(signals.map((s) => bySignal[s] ?? "media"))];
+    const agents = Object.keys(roles) as (keyof typeof roles)[];
     return agents.map((agent) => ({
       id: agent,
       agent,
@@ -59,33 +46,55 @@ export function advance(
     }));
   }
   if (!last && !onlyHistory) return [];
-  if (job.stage === "dispatch") {
+  if (job.checkCoverage && job.stage === "dispatch") {
+    job.checkCoverage = false;
+    const count = distinctPages(job.reports).size;
+    if (count < 150) {
+      // Leave space for six ten-page leads and both archive captures.
+      const extraPages = Math.min(46, Math.floor((300 - 60 - 2 - count) / 4));
+      return (["product", "people", "events", "media"] as const).map(
+        (agent) => ({
+          agent,
+          id: "extra-" + agent,
+          parentTaskId: agent,
+          extraPages,
+          question: "Search each quarter for additional " + agent + " evidence",
+        }),
+      );
+    }
+  }
+  if ((job.stage === "dispatch" || job.followUps) && (job.rounds ?? 0) < 3) {
+    const used = (job.followUps ??= []);
     const next: Work[] = [];
-    const seen = new Set<string>();
-    // Give specialist handoffs priority over discovery's initial guesses.
-    const reports = Object.entries(job.reports).sort(
-      ([a], [b]) => Number(a === "discovery") - Number(b === "discovery"),
-    );
-    for (const [parentTaskId, report] of reports) {
-      for (const { agent, query } of report.leads) {
+    const priority = (id: string) =>
+      id.startsWith("follow-") ? 0 : id === "discovery" ? 2 : 1;
+    const leads = Object.entries(job.reports)
+      .sort(([a], [b]) => priority(a) - priority(b))
+      .flatMap(([parentTaskId, report]) =>
+        report.leads.map((lead) => ({ ...lead, parentTaskId })),
+      );
+    // Give different specialists first pick before filling spare slots.
+    for (const diverse of [true, false]) {
+      for (const { agent, query, parentTaskId } of leads) {
+        if (next.length >= 2 || next.length + 1 >= job.remainingCredits) break;
+        const key = query.trim().toLowerCase().replace(/\s+/g, " ");
         if (
-          seen.has(query.toLowerCase()) ||
-          agent === "discovery" ||
-          !Object.hasOwn(roles, agent)
+          !Object.hasOwn(roles, agent) ||
+          used.includes(key) ||
+          (diverse && next.some((t) => t.agent === agent))
         )
           continue;
-        seen.add(query.toLowerCase());
         next.push({
-          id: "follow-" + next.length,
+          id: "follow-" + used.length,
           agent,
           question: query,
           parentTaskId,
         });
-        if (next.length === 2) break;
+        used.push(key);
       }
-      if (next.length === 2) break;
     }
     if (next.length) {
+      job.rounds = (job.rounds ?? 0) + 1;
       job.stage = "review-gaps";
       return next;
     }
@@ -104,7 +113,7 @@ export function advance(
 
 export async function execute(work: Lease) {
   const { job, task } = work;
-  const signal = AbortSignal.timeout(120000);
+  const signal = AbortSignal.timeout(240000);
   try {
     if (work.attempts > 3) throw new Error("Too many interrupted attempts");
     if (task.agent === "editor") {
@@ -163,13 +172,13 @@ export async function prepare() {
   await setup();
 }
 
-// One poller per process, batching work instead of opening a connection per job.
+// Leave capacity for up to eight parallel retrieval calls per task. One poller per process, batching work instead of opening a connection per job.
 export async function runWorker(signal: AbortSignal, jobId?: string) {
   const active = new Set<Promise<void>>();
   while (!signal.aborted) {
     try {
-      if (active.size < 48) {
-        const batch = await claim(48 - active.size, jobId);
+      if (active.size < 6) {
+        const batch = await claim(6 - active.size, jobId);
         for (const lease of batch) {
           const pending = execute(lease)
             .catch(() => console.error("Research task interrupted"))
