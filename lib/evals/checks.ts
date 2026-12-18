@@ -123,21 +123,33 @@ function numbersIn(text: string): string[] {
   return matches.map((n) => n.replace(/,/g, ""));
 }
 
-/** Every number in card.copy appears in a supporting quote of its verified evidence. */
-export const numbersAreSupported: Check = ({ cards, evidence }) => {
+/** The year, month and day of a YYYY-MM-DD date, with and without leading zeros. */
+function dateNumbers(date: string): string[] {
+  return date.split("-").flatMap((part) => [part, String(Number(part))]);
+}
+
+/**
+ * Every number in card.copy appears in a supporting quote of its verified
+ * evidence. Dates need no quote: the job's year, and the day, month or year of
+ * a verified supporting evidence's event date, are supported too.
+ */
+export const numbersAreSupported: Check = ({ job, cards, evidence }) => {
   const name = "numbersAreSupported";
   const index = byId(evidence);
   for (const card of cards) {
-    const quoted = new Set(
-      supporting(card, index)
-        .filter((item) => item.verificationStatus === "verified")
-        .flatMap((item) => numbersIn(item.quote ?? "")),
+    const verified = supporting(card, index).filter(
+      (item) => item.verificationStatus === "verified",
     );
+    const supported = new Set([
+      String(job.year),
+      ...verified.flatMap((item) => numbersIn(item.quote ?? "")),
+      ...verified.flatMap((item) => dateNumbers(item.eventDate)),
+    ]);
     for (const number of numbersIn(card.copy)) {
-      if (!quoted.has(number)) {
+      if (!supported.has(number)) {
         return fail(
           name,
-          `"${card.headline}" says ${number}, which no supporting quote contains`,
+          `"${card.headline}" says ${number}, which no supporting quote or event date contains`,
         );
       }
     }

@@ -23,6 +23,7 @@ import {
 import { fivePostsOneLaunch } from "./fixtures/five-posts-one-launch";
 import { unsupportedNumber } from "./fixtures/unsupported-number";
 import { unverifiedEvidence } from "./fixtures/unverified-evidence";
+import { yearInCopy } from "./fixtures/year-in-copy";
 import { runJobChecks } from "./run";
 
 const scoreJob = vi.hoisted(() => vi.fn(() => Promise.resolve()));
@@ -36,7 +37,7 @@ const bad: [string, Check, Fixture][] = [
 ];
 
 test("fixtures match the shared contracts", () => {
-  for (const fixture of [firstSlice, ...bad.map(([, , f]) => f)]) {
+  for (const fixture of [firstSlice, yearInCopy, ...bad.map(([, , f]) => f)]) {
     JobSchema.parse(fixture.job);
     fixture.tasks.forEach((t) => TaskSchema.parse(t));
     fixture.evidence.forEach((e) => EvidenceSchema.parse(e));
@@ -111,6 +112,33 @@ test("edge cases", () => {
     numbersAreSupported(
       withCards([{ ...launchCard, copy: "You shipped 1 thing." }]),
     ).pass,
+  ).toBe(false);
+});
+
+test("the job year and event date parts need no quote", () => {
+  for (const check of allChecks) {
+    expect(check(yearInCopy)).toMatchObject({ pass: true });
+  }
+  const withCopy = (copy: string) => ({
+    ...firstSlice,
+    cards: [{ ...launchCard, copy }],
+  });
+  expect(numbersAreSupported(withCopy("Shipped on 14/03/2026.")).pass).toBe(
+    true,
+  );
+  // Still strict: another year, and a number that is no part of the date.
+  expect(numbersAreSupported(withCopy("In 2025 you shipped it.")).pass).toBe(
+    false,
+  );
+  expect(numbersAreSupported(withCopy("You shipped 15 things.")).pass).toBe(
+    false,
+  );
+  // An unverified item's event date supports nothing.
+  expect(
+    numbersAreSupported({
+      ...withCopy("Shipped on the 14th."),
+      evidence: [{ ...launchEvidence, verificationStatus: "unverified" }],
+    }).pass,
   ).toBe(false);
 });
 
