@@ -79,6 +79,13 @@ const SPLASHES: Splash[] = [
     tech: "WebGL shader · GSAP",
     Scene: dynamic(() => import("./splashes/strings")),
   },
+  {
+    id: "halftone",
+    name: "Halftone",
+    feel: "A field of dots switches on from your click and swells in ripples until your domain prints itself.",
+    tech: "WebGL shader · GSAP",
+    Scene: dynamic(() => import("./splashes/halftone")),
+  },
 ];
 
 function subscribeToMotion(notify: () => void) {
