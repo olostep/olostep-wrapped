@@ -6,7 +6,7 @@ The audience is founders of seed through Series D startups, mainly in New York a
 
 ## Flow
 
-The landing page is that step. The only input is the company domain, set into a story card the founder could post. From that domain we look up the company, the founders, and what they shipped this year, then generate a wrapped.
+The landing page is that step. The only input is the company domain. Next to the field, a phone plays a sample wrapped story (team growth, what shipped, the site in January and December, a share card). The domain you type shows up in it as you type, and submitting switches the phone to a live "reading the public record" view. The look is dark with loud color: lime, pink, violet and orange, Bricolage Grotesque for display type, and CSS-only animation that turns off under `prefers-reduced-motion`. From that domain we look up the company, the founders, and what they shipped this year, then generate a wrapped.
 
 The post should read like something a founder would actually write: "hey, we've done this and this, our team has grown 10x, 30 new products." The numbers and the claims come from the public record for that company, not from a fixed template.
 
