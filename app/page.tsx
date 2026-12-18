@@ -1,9 +1,7 @@
 "use client";
 
 import {
-  type CSSProperties,
   type FormEvent,
-  type ReactNode,
   useEffect,
   useState,
   useSyncExternalStore,
@@ -13,14 +11,14 @@ import Image from "next/image";
 import { type DnsResult, isDomain, normalizeDomain } from "../lib/domain";
 
 const SOURCES = [
-  { name: "X posts", detail: "founders and the team" },
-  { name: "LinkedIn", detail: "launches, hires, wins" },
-  { name: "Headcount", detail: "people and company search" },
-  { name: "Changelog", detail: "everything you shipped" },
-  { name: "Web archive", detail: "your site, Jan vs Dec" },
+  "X posts",
+  "LinkedIn",
+  "Headcount",
+  "Changelog",
+  "Web archive",
 ];
 
-const STORY_MS = 3800;
+const STORY_MS = 6500;
 const SLIDES = ["intro", "team", "shipped", "site", "share"] as const;
 type Slide = (typeof SLIDES)[number];
 
@@ -30,57 +28,16 @@ function dnsHint(status: DnsStatus, domain: string) {
   switch (status) {
     case "idle":
       return {
-        text: "Free. No login. Just the public record.",
+        text: "Free to use. No sign-up required.",
         tone: "text-mute",
       };
     case "checking":
       return { text: `Checking ${domain}…`, tone: "text-mute" };
     case "ok":
-      return { text: `✓ ${domain} is live`, tone: "text-lime" };
+      return { text: `✓ ${domain} is live`, tone: "text-emerald-700" };
     case "fail":
-      return { text: `Can't find ${domain}. Typo?`, tone: "text-pink" };
+      return { text: `Can't find ${domain}. Typo?`, tone: "text-red-700" };
   }
-}
-
-const SPARKS = [
-  "--lime",
-  "--sky",
-  "--violet",
-  "--pink",
-  "--orange",
-  "--lime",
-  "--sky",
-  "--pink",
-];
-
-/** Green when the domain has an A record (with a burst), red when it doesn't. */
-function DnsLight({ status }: { status: DnsStatus }) {
-  const look = {
-    idle: "bg-white/15",
-    checking: "animate-pulse bg-mute",
-    ok: "dns-burst pop bg-lime shadow-[0_0_12px_var(--lime)]",
-    fail: "bg-pink shadow-[0_0_12px_var(--pink)]",
-  }[status];
-  return (
-    <span
-      aria-hidden
-      className={`relative mr-1 inline-flex size-2.5 shrink-0 rounded-full ${look}`}
-    >
-      {status === "ok" &&
-        SPARKS.map((color, i) => (
-          <span
-            key={i}
-            className="spark"
-            style={
-              {
-                background: `var(${color})`,
-                "--a": `${i * 45}deg`,
-              } as CSSProperties
-            }
-          />
-        ))}
-    </span>
-  );
 }
 
 // ?domain=acme.com (or a full URL) fills the field and starts, so a link can target a site.
@@ -90,10 +47,6 @@ function domainParam() {
   return new URLSearchParams(window.location.search).get("domain") ?? "";
 }
 
-function delay(ms: number): CSSProperties {
-  return { animationDelay: `${ms}ms` };
-}
-
 export default function Home() {
   const fromUrl = useSyncExternalStore(noSubscribe, domainParam, () => "");
   const [typed, setRaw] = useState<string | null>(null); // null until they type
@@ -101,7 +54,7 @@ export default function Home() {
   // undefined until they type or submit: until then a valid ?domain= starts on its own.
   const [submitted, setReading] = useState<string | null>();
   const urlTarget = normalizeDomain(fromUrl);
-  // A full URL in the link shows as its bare domain, next to the "https://" prefix.
+  // A full URL in the link shows as its bare domain.
   const raw = typed ?? (isDomain(urlTarget) ? urlTarget : fromUrl);
   const reading =
     submitted === undefined
@@ -141,7 +94,7 @@ export default function Home() {
         ? "ok"
         : "fail";
   const hint = error
-    ? { text: error, tone: "text-pink" }
+    ? { text: error, tone: "text-red-700" }
     : reading
       ? { text: `Reading the public record for ${reading}…`, tone: "text-mute" }
       : dnsHint(dnsStatus, preview);
@@ -150,7 +103,7 @@ export default function Home() {
     event.preventDefault();
     const next = normalizeDomain(raw);
     if (!isDomain(next)) {
-      setError("That needs to be a domain, like northwind.com");
+      setError("That needs to be a domain, like yourcompany.com");
       setReading(null);
       return;
     }
@@ -159,626 +112,479 @@ export default function Home() {
   }
 
   return (
-    <div className="relative overflow-x-clip">
-      {/* Aurora */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-0">
-        <div className="blob blob-a -top-40 -left-32 size-[38rem] bg-violet" />
-        <div className="blob blob-b top-20 right-[-12rem] size-[34rem] bg-pink" />
-        <div className="blob blob-c top-[32rem] left-1/3 size-[28rem] bg-sky opacity-30" />
-        <div
-          className="absolute inset-0 opacity-[0.07]"
-          style={{
-            backgroundImage:
-              "linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)",
-            backgroundSize: "64px 64px",
-            maskImage:
-              "radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%)",
-          }}
-        />
-      </div>
-
-      <div className="relative z-10 mx-auto flex min-h-dvh max-w-7xl flex-col px-5 sm:px-8">
-        <Header />
-
-        <main className="grid flex-1 grid-cols-[minmax(0,1fr)] items-center gap-14 py-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:gap-10 lg:py-4">
-          <section>
-            <p
-              className="rise inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-[11px] tracking-[0.14em] text-chalk/80 uppercase backdrop-blur"
-              style={delay(50)}
+    <div className="overflow-x-clip">
+      <header className="border-b border-black/10">
+        <div className="page-width flex h-18 items-center justify-between sm:h-21">
+          <div className="flex items-center gap-3.5 sm:gap-5">
+            <Wordmark />
+            <span className="border-l border-black/20 pl-3.5 font-display text-lg tracking-tight sm:pl-5 sm:text-xl">
+              Wrapped
+            </span>
+          </div>
+          <nav className="flex items-center gap-8 text-sm max-[350px]:hidden">
+            <a href="#inside" className="hidden hover:text-brand sm:block">
+              What’s inside
+            </a>
+            <a
+              href="https://www.olostep.com"
+              className="flex items-center gap-1.5 hover:text-brand"
             >
-              <span className="relative flex size-2">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-lime opacity-70" />
-                <span className="relative inline-flex size-2 rounded-full bg-lime" />
-              </span>
-              For founders · Seed → Series D
-            </p>
-
-            <h1 className="mt-6 font-display text-[2.9rem] leading-[0.88] font-extrabold tracking-[-0.045em] sm:text-[5.4rem] xl:text-[6.4rem]">
-              <span className="rise block" style={delay(150)}>
-                Your startup&apos;s
-              </span>
-              <span className="rise block" style={delay(280)}>
-                year,{" "}
-                <span className="text-flow inline-block pr-2 italic">
-                  wrapped.
-                </span>
-              </span>
+              Olostep.com <Arrow className="size-4 -rotate-45" />
+            </a>
+          </nav>
+        </div>
+      </header>
+      <main>
+        <div className="hero page-width">
+          <section className="min-w-0">
+            <h1 className="hero-title font-display">
+              Your startup’s
+              <br />
+              year, <span className="text-brand">wrapped.</span>
             </h1>
-
-            <p
-              className="rise mt-6 max-w-lg text-lg leading-snug text-chalk/70"
-              style={delay(420)}
-            >
-              Drop your domain. We read everything your company, founders and
-              team put on the public internet in 2026 and turn it into a story
-              worth posting.{" "}
-              <span className="text-chalk">
-                A light roast. Still on your side.
-              </span>
+            <p className="mt-6 max-w-[26em] text-lg leading-[1.5] text-secondary sm:text-xl">
+              Enter your domain to turn a year of launches, new hires, and
+              public posts into a shareable 2026 recap.
             </p>
-
-            <form
-              onSubmit={onSubmit}
-              className="rise mt-10 max-w-xl"
-              style={delay(560)}
-            >
+            <form onSubmit={onSubmit} className="mt-8 max-w-[32rem] sm:mt-10">
               <label htmlFor="domain" className="sr-only">
                 Company domain
               </label>
-              <div className="group relative">
-                <div className="ring-glow absolute -inset-1 rounded-full opacity-0 transition-opacity duration-500 group-focus-within:opacity-50" />
-                <div className="ring relative flex items-center gap-2 rounded-full p-1.5 pl-6">
-                  <span className="hidden font-mono text-sm text-mute sm:block">
-                    https://
-                  </span>
-                  <input
-                    id="domain"
-                    name="domain"
-                    value={raw}
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder="northwind.com"
-                    onChange={(event) => {
-                      setRaw(event.target.value);
-                      if (error) setError("");
-                      if (reading) setReading(null);
-                    }}
-                    className="min-w-0 flex-1 bg-transparent py-3 font-display text-xl font-semibold tracking-tight text-chalk outline-none placeholder:text-chalk/25 sm:text-2xl"
+              <div className="domain-box">
+                <Globe className="size-5 shrink-0 text-mute" />
+                <input
+                  id="domain"
+                  name="domain"
+                  value={raw}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  autoComplete="off"
+                  inputMode="url"
+                  spellCheck={false}
+                  placeholder="yourcompany.com"
+                  aria-describedby="domain-hint"
+                  aria-invalid={!!error}
+                  onChange={(event) => {
+                    setRaw(event.target.value);
+                    if (error) setError("");
+                    if (reading) setReading(null);
+                  }}
+                  className="min-w-0 flex-1 py-3 outline-none placeholder:text-[#838891] sm:text-lg"
+                />
+                {dnsStatus !== "idle" && (
+                  <span
+                    aria-hidden
+                    className={
+                      dnsStatus === "checking"
+                        ? "size-2 shrink-0 rounded-full bg-mute motion-safe:animate-pulse"
+                        : dnsStatus === "ok"
+                          ? "size-2 shrink-0 rounded-full bg-emerald-600"
+                          : "size-2 shrink-0 rounded-full bg-red-600"
+                    }
                   />
-                  <DnsLight status={dnsStatus} />
-                  <button
-                    type="submit"
-                    className="group/btn relative shrink-0 overflow-hidden rounded-full bg-lime px-5 py-3.5 font-display text-base font-bold text-void transition-transform hover:scale-[1.04] active:scale-95 sm:px-7"
-                  >
-                    <span className="relative z-10 inline-flex items-center gap-2">
-                      Wrap it
-                      <span className="transition-transform group-hover/btn:translate-x-1">
-                        →
-                      </span>
-                    </span>
-                    <span className="shimmer absolute inset-0 opacity-0 transition-opacity group-hover/btn:opacity-100" />
-                  </button>
-                </div>
+                )}
+                <button type="submit" className="primary-button">
+                  Wrap my year <Arrow />
+                </button>
               </div>
               <p
-                className={`mt-4 pl-6 font-mono text-xs ${hint.tone}`}
+                id="domain-hint"
+                className={`mt-3 text-sm wrap-anywhere ${hint.tone}`}
                 aria-live="polite"
               >
                 {hint.text}
               </p>
             </form>
-
-            <div className="rise mt-12 flex flex-wrap gap-2" style={delay(700)}>
-              {SOURCES.map((source) => (
-                <span
-                  key={source.name}
-                  className="rounded-full border border-white/10 px-3 py-1 font-mono text-[11px] tracking-[0.12em] text-chalk/60 uppercase"
-                >
-                  {source.name}
-                </span>
-              ))}
-            </div>
           </section>
-
-          <div
-            className="rise flex justify-center lg:justify-end"
-            style={delay(350)}
-          >
-            <Phone
-              domain={domain}
-              reading={reading}
-              ghost={!reading && !preview}
-            />
-          </div>
-        </main>
-      </div>
-
-      <Bands />
-      <WhatsInside />
-      <Closer />
-      <Footer />
+          <StoryPreview domain={domain} reading={reading} />
+        </div>
+        <Bands />
+        <WhatsInside />
+      </main>
+      <footer className="border-t border-black/10 bg-beige">
+        <div className="page-width flex items-center justify-between gap-4 py-9 text-sm text-secondary">
+          <Wordmark />
+          <p>© 2026 Olostep</p>
+        </div>
+      </footer>
     </div>
   );
 }
 
-function Header() {
+function Wordmark() {
   return (
-    <header className="flex items-center justify-between py-6">
-      <div className="flex items-center gap-3">
-        <span className="relative grid size-9 place-items-center">
-          <span className="spin-slow absolute inset-0 rounded-[30%] bg-[conic-gradient(from_0deg,var(--lime),var(--violet),var(--pink),var(--orange),var(--lime))]" />
-          <span className="relative size-4 rounded-full bg-void" />
-        </span>
-        <p className="flex items-center gap-2 font-display text-lg font-bold tracking-tight">
-          <Image
-            src="/olostep-wordmark-white.svg"
-            alt="Olostep"
-            width={341}
-            height={102}
-            priority
-            className="h-[1.3rem] w-auto translate-y-[0.12rem]"
-          />
-          <span className="text-mute">Wrapped</span>
-        </p>
-      </div>
-      <p className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-[11px] tracking-[0.14em] text-chalk/70 uppercase backdrop-blur">
-        2026 edition
-      </p>
-    </header>
+    <a href="https://www.olostep.com">
+      <Image
+        src="/olostep-wordmark-navy.svg"
+        alt="Olostep"
+        width={341}
+        height={102}
+        className="w-23 sm:w-27"
+      />
+    </a>
   );
 }
 
-/* ---------- The phone with an autoplaying story ---------- */
+function Arrow({ className = "size-5" }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 12h16m-7-7 7 7-7 7" />
+    </svg>
+  );
+}
 
-function Phone({
+function Globe({ className }: { className: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <ellipse cx="12" cy="12" rx="4.5" ry="10" />
+      <path d="M2 12h20" />
+    </svg>
+  );
+}
+
+function subscribeToMotion(notify: () => void) {
+  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+  media.addEventListener("change", notify);
+  return () => media.removeEventListener("change", notify);
+}
+
+function StoryPreview({
   domain,
   reading,
-  ghost,
 }: {
   domain: string;
   reading: string | null;
-  ghost: boolean;
 }) {
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState<boolean | null>(null);
+  const reduced = useSyncExternalStore(
+    subscribeToMotion,
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => true,
+  );
+  const playing = !(paused ?? reduced);
+  const slide = SLIDES[index] ?? "intro";
 
-  useEffect(() => {
-    if (paused || reading) return;
-    const id = setTimeout(
-      () => setIndex((i) => (i + 1) % SLIDES.length),
-      STORY_MS,
-    );
-    return () => clearTimeout(id);
-  }, [index, paused, reading]);
-
-  const slide: Slide = SLIDES[index] ?? "intro";
+  function step(direction: number) {
+    setIndex((i) => (i + direction + SLIDES.length) % SLIDES.length);
+  }
 
   return (
-    <div
-      className="float relative"
-      style={{ "--tilt": "2deg" } as CSSProperties}
-    >
-      {/* Stickers */}
-      <span className="pop absolute -top-5 -left-8 z-20 -rotate-12 rounded-full bg-pink px-3 py-1.5 font-display text-sm font-bold text-void shadow-[0_10px_30px_-5px_var(--pink)]">
-        it&apos;s giving series B
-      </span>
-      <span
-        className="pop absolute top-1/2 -left-3 z-20 rotate-6 sm:-left-12 rounded-full bg-lime px-3 py-1.5 font-display text-sm font-bold text-void shadow-[0_10px_30px_-5px_var(--lime)]"
-        style={delay(300)}
-      >
-        10x team ✦
-      </span>
-
-      <div className="relative h-[600px] w-[320px] rounded-[44px] border border-white/15 bg-black p-2.5 shadow-[0_40px_120px_-20px_rgba(123,92,255,0.55),0_0_0_1px_rgba(255,255,255,0.04)_inset] sm:w-[340px]">
-        <div className="relative h-full w-full overflow-hidden rounded-[36px] bg-night">
+    <section className="preview" aria-label="Story preview">
+      <div className="deck">
+        <div aria-hidden className="poster poster-back">
+          <RibbonArt />
+        </div>
+        <div aria-hidden className="poster poster-middle">
+          <Burst />
+        </div>
+        <div className="poster poster-front">
+          <div className="absolute inset-x-[7%] top-[4%] z-10">
+            {!reading && (
+              <div className="flex gap-1">
+                {SLIDES.map((name, i) => (
+                  <div
+                    key={name}
+                    className="h-0.5 flex-1 overflow-hidden rounded-full bg-white/30"
+                  >
+                    {i <= index && (
+                      <div
+                        key={index}
+                        className={
+                          i === index
+                            ? "story-fill h-full bg-white"
+                            : "h-full bg-white"
+                        }
+                        style={{
+                          animationDuration: STORY_MS + "ms",
+                          animationPlayState: playing ? "running" : "paused",
+                        }}
+                        onAnimationEnd={i === index ? () => step(1) : undefined}
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="mt-[5%] flex items-center justify-between">
+              <Image
+                src="/olostep-wordmark-white.svg"
+                width={341}
+                height={102}
+                alt="Olostep"
+                className="w-[27%]"
+              />
+              {!reading && (
+                <button
+                  type="button"
+                  className="-m-2.5 grid size-10 cursor-pointer place-items-center rounded-full hover:bg-white/15"
+                  aria-label={playing ? "Pause story" : "Play story"}
+                  onClick={() => setPaused(playing)}
+                >
+                  <svg
+                    aria-hidden
+                    className="size-5"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                  >
+                    <path
+                      d={
+                        playing
+                          ? "M5 3h3.5v14H5zm7 0h3.5v14H12z"
+                          : "M5 2l12 8-12 8z"
+                      }
+                    />
+                  </svg>
+                </button>
+              )}
+            </div>
+          </div>
           {reading ? (
             <Reading domain={reading} />
           ) : (
             <>
-              <div key={slide} className="absolute inset-0">
-                <SlideView slide={slide} domain={domain} ghost={ghost} />
-              </div>
-
-              {/* Tap zones */}
+              <SlideView key={slide} slide={slide} />
+              <p className="absolute inset-x-[8%] bottom-[5%] flex items-center gap-2 text-[5cqw]">
+                <Globe className="size-[5.5cqw] shrink-0" />
+                <span className="truncate">{domain}</span>
+              </p>
               <button
                 type="button"
-                aria-label="Previous story"
-                className="absolute inset-y-0 left-0 z-10 w-1/3 cursor-w-resize"
-                onClick={() =>
-                  setIndex((i) => (i - 1 + SLIDES.length) % SLIDES.length)
-                }
+                tabIndex={-1}
+                aria-hidden
+                className="absolute inset-y-[16%] left-0 w-1/3 cursor-w-resize"
+                onClick={() => step(-1)}
               />
               <button
                 type="button"
-                aria-label="Next story"
-                className="absolute inset-y-0 right-0 z-10 w-2/3 cursor-e-resize"
-                onMouseDown={() => setPaused(true)}
-                onMouseUp={() => setPaused(false)}
-                onMouseLeave={() => setPaused(false)}
-                onClick={() => setIndex((i) => (i + 1) % SLIDES.length)}
+                tabIndex={-1}
+                aria-hidden
+                className="absolute inset-y-[16%] right-0 w-2/3 cursor-e-resize"
+                onClick={() => step(1)}
               />
             </>
           )}
-
-          {/* Progress bars */}
-          <div className="absolute inset-x-4 top-4 z-20 flex gap-1">
-            {SLIDES.map((name, i) => (
-              <span
-                key={name}
-                className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/25"
-              >
-                {reading ? (
-                  <span className="shimmer block h-full w-full" />
-                ) : (
-                  <span
-                    key={`${name}-${index}`}
-                    className={`block h-full bg-white ${i === index ? "story-fill" : ""}`}
-                    style={
-                      {
-                        width:
-                          i < index ? "100%" : i === index ? undefined : "0%",
-                        "--story-ms": `${STORY_MS}ms`,
-                        animationPlayState: paused ? "paused" : "running",
-                      } as CSSProperties
-                    }
-                  />
-                )}
-              </span>
-            ))}
-          </div>
-          <div className="absolute inset-x-4 top-7 z-20 flex items-center justify-between">
-            <span className="flex items-center gap-1.5 font-display text-xs font-bold">
-              <span className="size-3 rounded-full bg-[conic-gradient(var(--lime),var(--pink),var(--violet),var(--lime))]" />
-              Wrapped
-            </span>
-            <span className="rounded-full bg-black/30 px-2 py-0.5 font-mono text-[9px] tracking-[0.14em] uppercase backdrop-blur">
-              {reading ? "Live" : "Preview"}
-            </span>
-          </div>
         </div>
       </div>
-    </div>
+      <div className="mt-8 flex h-9 items-center justify-center gap-3 text-sm text-secondary">
+        {!reading && (
+          <>
+            <button
+              type="button"
+              aria-label="Previous story"
+              className="story-button"
+              onClick={() => step(-1)}
+            >
+              <Arrow className="size-4.5 rotate-180" />
+            </button>
+            Sample story
+            <button
+              type="button"
+              aria-label="Next story"
+              className="story-button"
+              onClick={() => step(1)}
+            >
+              <Arrow className="size-4.5" />
+            </button>
+          </>
+        )}
+      </div>
+    </section>
   );
 }
 
-function SlideView({
-  slide,
-  domain,
-  ghost,
-}: {
-  slide: Slide;
-  domain: string;
-  ghost: boolean;
-}) {
+// A sheaf of parallel curves folds over itself like a piece of ribbon.
+function RibbonArt() {
+  return (
+    <svg
+      viewBox="0 0 320 245"
+      className="w-full"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      aria-hidden
+    >
+      {Array.from({ length: 32 }, (_, i) => {
+        const t = i / 31;
+        return (
+          <path
+            key={i}
+            d={`M -10 ${120 + 130 * t}
+                C 100 ${-25 + 190 * t}, ${270 - 100 * t} ${15 + 30 * t}, ${220 - 115 * t} ${125 + 20 * t}
+                S 280 ${265 - 100 * t}, 350 ${95 - 80 * t}`}
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
+function Burst() {
+  return (
+    <svg
+      viewBox="-50 -50 100 100"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="6"
+      aria-hidden
+    >
+      {Array.from({ length: 16 }, (_, i) => (
+        <path key={i} transform={`rotate(${i * 22.5})`} d="M0 0V-50" />
+      ))}
+    </svg>
+  );
+}
+
+function SlideView({ slide }: { slide: Slide }) {
   switch (slide) {
     case "intro":
-      return <IntroSlide domain={domain} ghost={ghost} />;
-    case "team":
-      return <TeamSlide />;
-    case "shipped":
-      return <ShippedSlide />;
-    case "site":
-      return <SiteSlide domain={domain} />;
-    case "share":
-      return <ShareSlide domain={domain} />;
-  }
-}
-
-function SlideText({ children }: { children: ReactNode }) {
-  return <div className="absolute inset-x-6 bottom-8 z-10">{children}</div>;
-}
-
-function IntroSlide({ domain, ghost }: { domain: string; ghost: boolean }) {
-  const colors = [
-    "var(--pink)",
-    "var(--orange)",
-    "#1a0b14",
-    "var(--pink)",
-    "var(--orange)",
-    "#1a0b14",
-    "var(--pink)",
-    "var(--orange)",
-  ];
-  return (
-    <div className="absolute inset-0 bg-[#120810]">
-      <div className="tunnel absolute -top-16 left-1/2 size-[420px] -translate-x-1/2">
-        {colors.map((color, i) => (
-          <span
-            key={i}
-            style={
-              {
-                width: `${100 - i * 11}%`,
-                height: `${100 - i * 11}%`,
-                background: color,
-                "--r": `${i * 9}deg`,
-                animationDelay: `${i * -0.35}s`,
-              } as CSSProperties
-            }
-          />
-        ))}
-      </div>
-      <SlideText>
-        <p className="pop font-mono text-[11px] tracking-[0.16em] text-chalk/60 uppercase">
-          2026 Wrapped
-        </p>
-        <p
-          className={`pop mt-2 font-display leading-[0.9] font-extrabold tracking-[-0.04em] break-words ${ghost ? "text-chalk/40" : "text-chalk"}`}
-          style={{
-            ...delay(120),
-            fontSize:
-              domain.length > 13
-                ? "1.6rem"
-                : domain.length > 10
-                  ? "2rem"
-                  : "2.4rem",
-          }}
-        >
-          {domain}
-        </p>
-        <p className="pop mt-3 text-sm text-chalk/70" style={delay(240)}>
-          You had a year. Let&apos;s talk about it.
-        </p>
-      </SlideText>
-    </div>
-  );
-}
-
-function TeamSlide() {
-  const bars = [14, 18, 22, 30, 38, 44, 58, 70, 82, 100];
-  return (
-    <div className="absolute inset-0 bg-lime text-void">
-      <div className="absolute inset-x-6 top-20">
-        <p className="pop font-display text-xl font-bold">Your team grew</p>
-        <p
-          className="pop font-display text-[7.5rem] leading-[0.85] font-extrabold tracking-[-0.06em]"
-          style={delay(100)}
-        >
-          <CountUp to={4.2} decimals={1} />×
-        </p>
-      </div>
-      <div className="absolute inset-x-6 bottom-28 flex h-36 items-end gap-1.5">
-        {bars.map((h, i) => (
-          <span
-            key={i}
-            className="bar-grow flex-1 rounded-t-md bg-void"
-            style={{ height: `${h}%`, animationDelay: `${200 + i * 60}ms` }}
-          />
-        ))}
-      </div>
-      <SlideText>
-        <p className="text-sm font-medium">
-          From 9 to 38 people. The group chat is now a Slack workspace.
-        </p>
-      </SlideText>
-    </div>
-  );
-}
-
-function ShippedSlide() {
-  const items = [
-    "Dark mode",
-    "SOC 2",
-    "v2 API",
-    "Mobile app",
-    "SSO",
-    "Usage billing",
-    "Agents",
-    "A new logo (again)",
-  ];
-  return (
-    <div className="absolute inset-0 bg-violet">
-      <div className="absolute inset-x-6 top-20">
-        <p className="pop font-display text-xl font-bold">You shipped</p>
-        <p
-          className="pop font-display text-[7.5rem] leading-[0.85] font-extrabold tracking-[-0.06em]"
-          style={delay(100)}
-        >
-          <CountUp to={31} />
-        </p>
-        <p className="pop font-display text-xl font-bold" style={delay(200)}>
-          things to prod.
-        </p>
-      </div>
-      <div className="absolute inset-x-6 top-[17.5rem] h-36 overflow-hidden [mask-image:linear-gradient(transparent,#000_25%,#000_75%,transparent)]">
-        <div className="ticker space-y-2">
-          {[...items, ...items].map((item, i) => (
-            <p
-              key={i}
-              className="flex items-center gap-2 rounded-xl bg-white/12 px-3 py-2 text-sm font-medium backdrop-blur"
-            >
-              <span className="text-lime">✓</span> {item}
+      return (
+        <>
+          <div className="absolute top-[16%] left-[7%] font-display leading-[0.93]">
+            <p className="text-[35cqw] tracking-[-0.075em]">2026</p>
+            <p className="ml-[1.5%] text-[15cqw] tracking-[-0.055em]">
+              Wrapped
             </p>
-          ))}
+          </div>
+          <div className="absolute top-[47%] w-full origin-top scale-y-[0.82]">
+            <RibbonArt />
+          </div>
+        </>
+      );
+    case "team":
+      return (
+        <div className="story-body">
+          <p>Your team grew</p>
+          <p className="stat">4.2×</p>
+          <div
+            className="my-[6%] flex h-[29cqw] items-end gap-[1.5cqw]"
+            aria-hidden
+          >
+            {[14, 18, 22, 30, 38, 44, 58, 70, 82, 100].map((h, i) => (
+              <span
+                key={h}
+                className="bar-grow flex-1 bg-white"
+                style={{
+                  height: h + "%",
+                  opacity: 0.4 + i * 0.065,
+                  animationDelay: i * 60 + "ms",
+                }}
+              />
+            ))}
+          </div>
+          <p className="caption">
+            From 9 to 38 people. Lunch now takes a spreadsheet.
+          </p>
         </div>
-      </div>
-      <SlideText>
-        <p className="text-sm text-chalk/85">
-          Your changelog asked for a day off. We said no.
-        </p>
-      </SlideText>
-    </div>
-  );
-}
-
-function SiteSlide({ domain }: { domain: string }) {
-  return (
-    <div className="absolute inset-0 bg-[#0b0a10]">
-      <div className="absolute inset-x-6 top-20">
-        <p className="pop font-display text-xl font-bold">
-          Your site, then vs now
-        </p>
-      </div>
-      <div className="absolute inset-x-5 top-32 h-72">
-        <Browser
-          className="pop absolute top-0 left-0 w-[78%] -rotate-6"
-          label="Jan"
-          domain={domain}
-          tone="old"
-        />
-        <Browser
-          className="pop absolute right-0 bottom-0 w-[82%] rotate-3"
-          style={delay(250)}
-          label="Dec"
-          domain={domain}
-          tone="new"
-        />
-      </div>
-      <SlideText>
-        <p className="text-sm text-chalk/75">
-          Same domain. Entirely different company energy.
-        </p>
-      </SlideText>
-    </div>
-  );
-}
-
-function Browser({
-  className,
-  style,
-  label,
-  domain,
-  tone,
-}: {
-  className: string;
-  style?: CSSProperties;
-  label: string;
-  domain: string;
-  tone: "old" | "new";
-}) {
-  const isNew = tone === "new";
-  return (
-    <div
-      className={`${className} overflow-hidden rounded-xl border border-white/15 shadow-2xl`}
-      style={style}
-    >
-      <div className="flex items-center gap-1 bg-[#222] px-2 py-1.5">
-        <span className="size-1.5 rounded-full bg-pink" />
-        <span className="size-1.5 rounded-full bg-orange" />
-        <span className="size-1.5 rounded-full bg-lime" />
-        <span className="ml-2 truncate font-mono text-[8px] text-white/50">
-          {domain}
-        </span>
-      </div>
-      <div
-        className={`relative h-32 p-3 ${isNew ? "bg-[linear-gradient(135deg,var(--violet),var(--pink)_60%,var(--orange))]" : "bg-[#d9d6cf]"}`}
-      >
-        <span
-          className={`absolute top-2 right-2 rounded-full px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase ${isNew ? "bg-lime text-void" : "bg-black/70 text-white"}`}
-        >
-          {label}
-        </span>
-        <span
-          className={`block h-3 rounded ${isNew ? "w-3/4 bg-white" : "w-1/2 bg-black/25"}`}
-        />
-        <span
-          className={`mt-1.5 block h-3 rounded ${isNew ? "w-1/2 bg-white" : "w-1/3 bg-black/20"}`}
-        />
-        <span
-          className={`mt-3 block h-1.5 rounded ${isNew ? "w-2/3 bg-white/60" : "w-2/3 bg-black/15"}`}
-        />
-        <span
-          className={`mt-1 block h-1.5 rounded ${isNew ? "w-1/2 bg-white/60" : "w-1/2 bg-black/15"}`}
-        />
-        <span
-          className={`mt-3 inline-block h-4 w-14 rounded-full ${isNew ? "bg-void" : "bg-black/30"}`}
-        />
-      </div>
-    </div>
-  );
-}
-
-function ShareSlide({ domain }: { domain: string }) {
-  return (
-    <div className="absolute inset-0 bg-[linear-gradient(160deg,var(--pink),var(--orange))] p-5 pt-16 text-void">
-      <div className="pop rounded-3xl bg-void p-5 text-chalk shadow-2xl">
-        <p className="font-mono text-[10px] tracking-[0.16em] text-chalk/50 uppercase">
-          {domain} · 2026
-        </p>
-        <p className="mt-3 font-display text-2xl leading-tight font-extrabold tracking-tight">
-          hey, we did this and this.
-        </p>
-        <div className="mt-5 grid grid-cols-2 gap-3">
-          <Stat label="Team" value="4.2×" color="text-lime" />
-          <Stat label="Shipped" value="31" color="text-violet" />
-          <Stat label="Posts" value="212" color="text-pink" />
-          <Stat label="Site" value="v3" color="text-orange" />
+      );
+    case "shipped":
+      return (
+        <div className="story-body">
+          <p>You shipped</p>
+          <p className="stat">31</p>
+          <p>new features.</p>
+          <div className="absolute top-[15%] -right-[36%] w-[95%] text-white/25">
+            <Burst />
+          </div>
+          <ul className="mt-[10%] text-[6cqw] tracking-tight">
+            {["Dark mode", "Mobile app", "Single sign-on"].map((item) => (
+              <li
+                key={item}
+                className="flex justify-between border-t border-white/40 py-[3%]"
+              >
+                {item}
+                <span>↗</span>
+              </li>
+            ))}
+          </ul>
         </div>
-      </div>
-      <div className="absolute inset-x-5 bottom-8 flex flex-col items-center gap-3">
-        <span
-          className="pop rounded-full bg-void px-6 py-3 font-display text-sm font-bold text-chalk"
-          style={delay(250)}
-        >
-          Share this story ↗
-        </span>
-        <span className="text-xs font-medium">olostep.com/wrapped</span>
-      </div>
-    </div>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  color,
-}: {
-  label: string;
-  value: string;
-  color: string;
-}) {
-  return (
-    <div className="rounded-2xl bg-white/6 p-3">
-      <p className="font-mono text-[9px] tracking-[0.16em] text-chalk/50 uppercase">
-        {label}
-      </p>
-      <p className={`mt-1 font-display text-3xl font-extrabold ${color}`}>
-        {value}
-      </p>
-    </div>
-  );
+      );
+    case "site":
+      return (
+        <div className="story-body">
+          <p>
+            Your website,
+            <br />
+            then and now.
+          </p>
+          <div className="relative mt-[12%] h-[75cqw]">
+            {["January", "December"].map((month, i) => (
+              <div
+                key={month}
+                className={`absolute w-4/5 overflow-hidden rounded-lg bg-white shadow-lg ${i ? "right-0 bottom-0 rotate-6" : "top-0 -rotate-6"}`}
+              >
+                <div className="flex items-center gap-1 bg-beige p-[4%] text-[4cqw] tracking-normal text-secondary">
+                  ••• {month}
+                </div>
+                <div className="relative h-[32cqw] p-[7%] text-brand">
+                  <div className="h-[3cqw] w-1/2 bg-current" />
+                  <div className="mt-[4%] h-[3cqw] w-1/3 bg-current" />
+                  <div className="mt-[7%] h-[5cqw] w-1/4 rounded-sm bg-current opacity-50" />
+                  {i === 1 && (
+                    <div className="absolute top-[8%] -right-[10%] w-1/2">
+                      <Burst />
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    case "share":
+      return (
+        <div className="story-body">
+          <p>2026 in numbers</p>
+          <dl className="mt-[11%]">
+            {[
+              ["Team growth", "4.2×"],
+              ["Features", "31"],
+              ["Posts", "212"],
+            ].map(([name, value]) => (
+              <div
+                key={name}
+                className="flex items-baseline justify-between border-t border-white/40 py-[4%]"
+              >
+                <dt className="caption">{name}</dt>
+                <dd className="text-[17cqw]">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      );
+  }
 }
 
 function Reading({ domain }: { domain: string }) {
   return (
-    <div className="absolute inset-0 bg-[radial-gradient(120%_80%_at_50%_0%,#2a1a55,var(--night)_60%)] px-6 pt-20">
-      <div className="relative mx-auto grid size-28 place-items-center">
-        <span className="ring-glow absolute inset-0 rounded-full opacity-70" />
-        <span className="absolute inset-1 rounded-full bg-night" />
-        <span className="spin-slow absolute inset-3 rounded-full border-2 border-dashed border-lime/60" />
-        <span className="relative font-display text-xl font-extrabold">
-          2026
-        </span>
-      </div>
-      <p className="mt-6 text-center font-mono text-[11px] tracking-[0.16em] text-chalk/60 uppercase">
-        Reading the public record
-      </p>
-      <p className="mt-1 truncate text-center font-display text-2xl font-extrabold tracking-tight">
-        {domain}
-      </p>
-      <ul className="mt-6 space-y-2">
-        {SOURCES.map((source, i) => (
+    <div role="status" className="story-body">
+      <p className="text-[6cqw] tracking-tight">Reading the public record</p>
+      <p className="mt-[4%] truncate">{domain}</p>
+      <ul className="mt-[10%]">
+        {SOURCES.map((source) => (
           <li
-            key={source.name}
-            className="rise relative overflow-hidden rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5"
-            style={delay(150 + i * 140)}
+            key={source}
+            className="flex items-center justify-between border-t border-white/30 py-[4%] text-[5.5cqw] tracking-normal"
           >
-            <span
-              className="shimmer absolute inset-0"
-              style={{ animationDelay: `${i * 200}ms` }}
-            />
-            <span className="relative flex items-center justify-between gap-3">
-              <span>
-                <span className="block text-sm font-semibold">
-                  {source.name}
-                </span>
-                <span className="block text-[11px] text-chalk/50">
-                  {source.detail}
-                </span>
-              </span>
-              <span className="size-2 animate-pulse rounded-full bg-lime" />
-            </span>
+            {source}
+            <span className="size-2 rounded-full bg-white motion-safe:animate-pulse" />
           </li>
         ))}
       </ul>
@@ -786,59 +592,45 @@ function Reading({ domain }: { domain: string }) {
   );
 }
 
-function CountUp({ to, decimals = 0 }: { to: number; decimals?: number }) {
-  const [value, setValue] = useState(0);
-  useEffect(() => {
-    let frame = 0;
-    const start = performance.now();
-    const duration = 1100;
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 4);
-      setValue(to * eased);
-      if (t < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [to]);
-  return <>{value.toFixed(decimals)}</>;
-}
-
-/* ---------- Below the fold ---------- */
-
 function Bands() {
-  const words = [
-    "X posts",
-    "LinkedIn",
-    "Headcount",
-    "Changelog",
-    "Web archive",
-    "Launches",
-    "Hires",
+  const topics = [
+    "Product launches",
+    "New hires",
+    "Milestones",
     "Funding",
+    "Partnerships",
+    "Website changes",
   ];
-  const row = (
-    <span className="flex shrink-0 items-center gap-8 pr-8">
-      {words.map((word) => (
-        <span key={word} className="flex items-center gap-8">
-          {word}
-          <span aria-hidden>✦</span>
-        </span>
-      ))}
-    </span>
-  );
   return (
-    <div aria-hidden className="relative z-10 my-16 select-none">
-      <div className="-rotate-2 bg-lime py-4 text-void">
-        <div className="marquee flex w-max font-display text-3xl font-extrabold tracking-tight uppercase sm:text-4xl">
-          {row}
-          {row}
+    <div className="bands" aria-hidden>
+      <div className="band band-back">
+        <div className="marquee">
+          {[0, 1].map((copy) => (
+            <div className="band-row" key={copy}>
+              {Array.from({ length: 8 }, (_, i) => (
+                <span key={i} className="band-item">
+                  <Globe className="size-[1em]" />
+                  2026 Wrapped
+                </span>
+              ))}
+            </div>
+          ))}
         </div>
       </div>
-      <div className="-mt-3 rotate-1 border-y border-white/10 bg-void/80 py-4 text-chalk backdrop-blur">
-        <div className="marquee-rev flex w-max font-display text-3xl font-extrabold tracking-tight uppercase sm:text-4xl">
-          {row}
-          {row}
+      <div className="band band-front">
+        <div className="marquee">
+          {[0, 1].map((copy) => (
+            <div className="band-row" key={copy}>
+              {topics.map((topic) => (
+                <span key={topic} className="band-item">
+                  <span className="w-[1em]">
+                    <Burst />
+                  </span>
+                  {topic}
+                </span>
+              ))}
+            </div>
+          ))}
         </div>
       </div>
     </div>
@@ -846,120 +638,60 @@ function Bands() {
 }
 
 function WhatsInside() {
-  const cards = [
-    {
-      n: "01",
-      title: "The team glow-up",
-      body: "People and company search shows how many joined, from where, and who you poached.",
-      className: "bg-lime text-void lg:col-span-2",
-      big: "4.2×",
-    },
-    {
-      n: "02",
-      title: "Everything you shipped",
-      body: "Changelog, launch posts and site updates, counted and ranked.",
-      className: "bg-violet text-chalk",
-      big: "31",
-    },
-    {
-      n: "03",
-      title: "What the founders said",
-      body: "The best and the worst of your X and LinkedIn posts, lovingly quoted back.",
-      className: "bg-pink text-void",
-      big: "“",
-    },
-    {
-      n: "04",
-      title: "Your site, Jan vs Dec",
-      body: "Web archive screenshots from the start and the end of the year. The part that travels.",
-      className:
-        "bg-[linear-gradient(135deg,#1c1530,#0f0d14)] text-chalk border border-white/10 lg:col-span-2",
-      big: "Jan→Dec",
-    },
+  const chapters = [
+    [
+      "Who joined",
+      "See how your team grew, from the first hire of the year to the newest face on LinkedIn.",
+    ],
+    [
+      "What shipped",
+      "Look back at the launches and quiet releases buried in your changelog.",
+    ],
+    [
+      "What you said",
+      "Revisit the posts your team shared on X and LinkedIn, including the predictions that didn’t age well.",
+    ],
+    [
+      "How your site changed",
+      "Compare archived snapshots of your homepage from January and December, side by side.",
+    ],
   ];
   return (
-    <section className="relative z-10 mx-auto max-w-7xl px-5 py-16 sm:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-6">
-        <h2 className="max-w-2xl font-display text-5xl leading-[0.9] font-extrabold tracking-[-0.04em] sm:text-6xl">
-          What goes in <span className="text-flow pr-2 italic">the wrap</span>
-        </h2>
-        <p className="max-w-sm text-chalk/60">
-          Five sources, one story. Every number comes from the public record for
-          your company, never a template.
-        </p>
-      </div>
-
-      <div className="mt-12 grid gap-4 lg:grid-cols-3">
-        {cards.map((card) => (
-          <article
-            key={card.n}
-            className={`group relative min-h-64 overflow-hidden rounded-[28px] p-7 transition-transform duration-500 hover:-translate-y-1.5 hover:-rotate-[0.6deg] ${card.className}`}
-          >
-            <p className="font-mono text-xs tracking-[0.16em] uppercase opacity-60">
-              {card.n}
-            </p>
-            <h3 className="mt-3 max-w-xs font-display text-3xl leading-none font-extrabold tracking-tight">
-              {card.title}
-            </h3>
-            <p className="mt-3 max-w-sm text-sm opacity-75">{card.body}</p>
-            <p className="pointer-events-none absolute -right-2 -bottom-6 font-display text-[7rem] leading-none font-extrabold tracking-[-0.06em] opacity-15 transition-all duration-500 group-hover:-translate-y-2 group-hover:opacity-30">
-              {card.big}
-            </p>
-          </article>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function Closer() {
-  return (
-    <section className="relative z-10 mx-auto max-w-7xl px-5 py-20 sm:px-8">
-      <div className="relative overflow-hidden rounded-[40px] border border-white/10 bg-night px-8 py-16 text-center sm:py-24">
-        <div aria-hidden className="pointer-events-none absolute inset-0">
-          <div className="blob blob-a -top-24 left-10 size-72 bg-pink opacity-40" />
-          <div className="blob blob-b -right-10 -bottom-24 size-80 bg-violet opacity-50" />
-        </div>
-        <p className="relative font-mono text-xs tracking-[0.16em] text-chalk/60 uppercase">
-          Takes about a minute
-        </p>
-        <h2 className="relative mx-auto mt-4 max-w-3xl font-display text-5xl leading-[0.9] font-extrabold tracking-[-0.04em] sm:text-7xl">
-          Ready to get{" "}
-          <span className="text-flow pr-3 italic">lovingly roasted?</span>
+    <section
+      id="inside"
+      className="page-width grid gap-10 py-18 md:grid-cols-2 md:py-28"
+    >
+      <div>
+        <h2 className="max-w-[9em] font-display text-[clamp(2.6rem,4.5vw,4.5rem)] leading-[1.02] tracking-[-0.055em]">
+          What’s in your Wrapped?
         </h2>
         <button
           type="button"
+          className="mt-7 flex cursor-pointer items-center gap-2 text-brand hover:underline"
           onClick={() => {
-            window.scrollTo({ top: 0, behavior: "smooth" });
             document.getElementById("domain")?.focus({ preventScroll: true });
+            window.scrollTo({ top: 0 });
           }}
-          className="relative mt-10 rounded-full bg-chalk px-8 py-4 font-display text-lg font-bold text-void transition-transform hover:scale-105 hover:bg-lime active:scale-95"
         >
-          Wrap my year →
+          Wrap my year <Arrow className="size-5 -rotate-90" />
         </button>
       </div>
+      <ol>
+        {chapters.map(([title, body], i) => (
+          <li
+            key={title}
+            className="flex gap-6 border-t border-black/15 py-6 sm:gap-10"
+          >
+            <span className="mt-1 text-sm text-brand">0{i + 1}</span>
+            <div>
+              <h3 className="font-display text-2xl tracking-tight">{title}</h3>
+              <p className="mt-2 max-w-md leading-relaxed text-secondary">
+                {body}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
     </section>
-  );
-}
-
-function Footer() {
-  return (
-    <footer className="relative z-10 mt-10 overflow-hidden border-t border-white/10">
-      <p
-        aria-hidden
-        className="text-flow pointer-events-none -mb-[4vw] text-center opacity-25 font-display text-[34vw] leading-[0.8] font-extrabold tracking-[-0.06em] select-none"
-      >
-        2026
-      </p>
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-6 font-mono text-[11px] tracking-[0.14em] text-mute uppercase sm:px-8">
-        <p>New York · San Francisco</p>
-        <a
-          href="https://olostep.com"
-          className="transition-colors hover:text-lime"
-        >
-          Scraped by olostep.com ↗
-        </a>
-      </div>
-    </footer>
   );
 }
