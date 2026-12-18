@@ -53,6 +53,7 @@ This repo is public, so every secret is an env var. `lib/env.ts` is the only fil
   - on push: `npm run check` (types, lint with zero warnings, formatting, secret scan) must pass.
 - **CI** runs `npm run check` and `npm run build` on every push and PR. If `main` is red, fixing it comes first.
 - Don't skip hooks with `--no-verify`. CI catches it anyway.
+- **Deploy:** every green push to `main` goes live at https://wrapped.olostep.com. Hosting, secrets and rollback: [docs/hosting.md](docs/hosting.md).
 
 ## Scripts
 
