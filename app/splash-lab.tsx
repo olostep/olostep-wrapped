@@ -58,6 +58,13 @@ const SPLASHES: Splash[] = [
     tech: "WebGL metaballs · GSAP SplitText",
     Scene: dynamic(() => import("./splashes/mercury")),
   },
+  {
+    id: "bloom",
+    name: "Bloom",
+    feel: "Three soft blobs grow out of the card you pressed and keep changing shape, breathing to a slow groove.",
+    tech: "GSAP MorphSVG · SplitText",
+    Scene: dynamic(() => import("./splashes/bloom")),
+  },
 ];
 
 function subscribeToMotion(notify: () => void) {
