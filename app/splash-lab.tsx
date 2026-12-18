@@ -86,6 +86,13 @@ const SPLASHES: Splash[] = [
     tech: "WebGL shader · GSAP",
     Scene: dynamic(() => import("./splashes/halftone")),
   },
+  {
+    id: "aurora",
+    name: "Aurora",
+    feel: "A soft light of brand blues rises over the page like dawn; your domain pulls into focus and catches a glint.",
+    tech: "WebGL shader · GSAP",
+    Scene: dynamic(() => import("./splashes/aurora")),
+  },
 ];
 
 function subscribeToMotion(notify: () => void) {
