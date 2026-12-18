@@ -9,6 +9,7 @@ import "server-only";
 import { z } from "zod";
 
 const EnvSchema = z.object({
+  OLOSTEP_API_KEY: z.string().min(1),
   NODE_ENV: z
     .enum(["development", "production", "test"])
     .default("development"),
