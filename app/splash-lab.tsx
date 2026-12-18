@@ -37,6 +37,13 @@ const SPLASHES: Splash[] = [
     tech: "WebGL particles · GSAP",
     Scene: dynamic(() => import("./splashes/swarm")),
   },
+  {
+    id: "silk",
+    name: "Silk",
+    feel: "A sheet of blue satin is drawn across the screen, its folds rolling under a soft light.",
+    tech: "WebGL shader · GSAP SplitText",
+    Scene: dynamic(() => import("./splashes/silk")),
+  },
 ];
 
 function subscribeToMotion(notify: () => void) {
