@@ -12,11 +12,13 @@ The post should read like something a founder would actually write: "hey, we've 
 
 ## Concept switcher
 
-The dark Experiments bar at the very top switches concepts and shows the live commit's hash and author. Open pages check `/api/version` every 10 s and reload when a new commit is live. It sits above the site and isn't part of any experience. `?exp=hits`, `?exp=pack` or `?exp=ads` opens an experiment directly. **Ad Transparency** takes a domain and shows its ads from Google's Ads Transparency Center (Search, YouTube, Maps, Play, Shopping; US region; the latest 100 per platform), via the Olostep `@olostep/google-ads-transparency` parser through `/api/ads`. Each lookup costs about 150 Olostep credits.
+The dark Experiments bar at the very top switches concepts and shows the live commit's hash and author. Open pages check `/api/version` every 10 s and reload when a new commit is live. It sits above the site and isn't part of any experience. `?exp=hits`, `?exp=pack`, `?exp=splash` or `?exp=ads` opens an experiment directly. **Ad Transparency** takes a domain and shows its ads from Google's Ads Transparency Center (Search, YouTube, Maps, Play, Shopping; US region; the latest 100 per platform), via the Olostep `@olostep/google-ads-transparency` parser through `/api/ads`. Each lookup costs about 150 Olostep credits.
 
 **Greatest Hits** (`app/greatest-hits.tsx`) is the dark take on Wrapped: the company is the artist and its year is a record. The sleeve art is generated from the domain. You can grab the record and scratch it, and the deck tilts toward the cursor. Submitting drops the tonearm and runs the same research job as Wrapped (`useResearchRun` in `app/research.tsx`). The job shows as a live recording session, with one mixing-desk channel per research task, and the cards come back as tracks. Its styles are the `gh-` block at the end of `app/globals.css`, and every animation there turns off under `prefers-reduced-motion`.
 
 **Holo Pack** (`app/holo-pack.tsx`) treats the year as a collectible card set. The company gets a holographic card: its foil and tilt follow the cursor, its art is generated from the domain, and a click flips it. Submitting rips a booster pack open. Each research task is a face-down card that flips when the task finishes, and its rarity comes from its number of findings. The research cards come out as rare pulls. It uses the same `useResearchRun` hook, and its styles are the `hp-` block in `app/globals.css`.
+
+**Splash Lab** (`app/splash-lab.tsx`) lines up ten candidates for the full-screen moment after "Wrap my year". Click one to play it over the page; each runs about 3 s, then hands back. The winner gets wired into the Wrapped submit, and its styles are the `sl-` block in `app/globals.css`. Wrapped plays no splash until then.
 
 ## What it pulls
 

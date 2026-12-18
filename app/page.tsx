@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  type CSSProperties,
   type FormEvent,
   useEffect,
   useState,
@@ -19,6 +18,7 @@ import {
 import AdTransparency from "./ad-transparency";
 import GreatestHits from "./greatest-hits";
 import HoloPack from "./holo-pack";
+import SplashLab from "./splash-lab";
 import { Research } from "./research";
 
 const STORY_MS = 6500;
@@ -52,7 +52,6 @@ export default function Home() {
   const tab: Experiment =
     chosen ?? EXPERIMENTS.find((e) => e.id === expParam)?.id ?? "wrapped";
   const [attempt, setAttempt] = useState(0);
-  const [wow, setWow] = useState<string | null>(null);
   const resume = useSyncExternalStore(
     noSubscribe,
     () => new URLSearchParams(window.location.search).get("job") ?? "",
@@ -125,7 +124,6 @@ export default function Home() {
     setAttempt((n) => n + 1);
     setRaw(next);
     setReading(next);
-    setWow(next);
   }
 
   if (tab === "pack") {
@@ -133,6 +131,15 @@ export default function Home() {
       <div className="bg-[#07060d]">
         <ExperimentsBar value={tab} onChange={setTab} />
         <HoloPack initialDomain={fromUrl} resume={resume} />
+      </div>
+    );
+  }
+
+  if (tab === "splash") {
+    return (
+      <div>
+        <ExperimentsBar value={tab} onChange={setTab} />
+        <SplashLab initialDomain={fromUrl} />
       </div>
     );
   }
@@ -149,7 +156,6 @@ export default function Home() {
   return (
     <div className="overflow-x-clip">
       <ExperimentsBar value={tab} onChange={setTab} />
-      {wow && <Wash key={attempt} domain={wow} onDone={() => setWow(null)} />}
       <header className="sticky top-0 z-20 h-[57px] border-b border-black/8 bg-white/80 backdrop-blur-sm md:h-[66px]">
         <div className="page-width flex h-full items-center justify-between">
           <div className="flex items-center gap-2.5 sm:gap-4">
@@ -259,6 +265,7 @@ const EXPERIMENTS = [
   { id: "ads", label: "Ad Transparency" },
   { id: "hits", label: "Greatest Hits" },
   { id: "pack", label: "Holo Pack" },
+  { id: "splash", label: "Splash Lab" },
 ] as const;
 type Experiment = (typeof EXPERIMENTS)[number]["id"];
 
@@ -341,68 +348,6 @@ function ExperimentsBar({
     </div>
   );
 }
-
-/**
- * Submit moment: ink blooms across paper in brand blues, drifts and turns slowly,
- * the domain floats up, then the wash fades back to the page. Loose and unhurried.
- */
-function Wash({ domain, onDone }: { domain: string; onDone: () => void }) {
-  return (
-    <div
-      aria-hidden
-      className="wash"
-      onAnimationEnd={(event) => {
-        if (event.animationName === "wash-out") onDone();
-      }}
-    >
-      <div className="wash-paper" />
-      {INK.map((ink, i) => (
-        <div key={i} className="wash-ink" style={ink as CSSProperties} />
-      ))}
-      <div className="wash-grain" />
-      <p className="wash-text font-display">
-        {domain}
-        <span>2026, wrapped.</span>
-      </p>
-    </div>
-  );
-}
-
-// Each drop: colour, size, offset from centre, start delay, how far it turns while it drifts.
-const INK = [
-  {
-    "--c": "#1369e6",
-    "--s": "110vmax",
-    "--x": "-16vw",
-    "--y": "8vh",
-    "--d": "0ms",
-    "--r": "38deg",
-  },
-  {
-    "--c": "#7fb0ff",
-    "--s": "80vmax",
-    "--x": "24vw",
-    "--y": "-16vh",
-    "--d": "180ms",
-    "--r": "-52deg",
-  },
-  {
-    "--c": "#b9d6ff",
-    "--s": "70vmax",
-    "--x": "6vw",
-    "--y": "24vh",
-    "--d": "340ms",
-    "--r": "64deg",
-  },
-  {
-    "--c": "#0b3a8c",
-    "--s": "52vmax",
-    "--x": "-3vw",
-    "--y": "-2vh",
-    "--d": "560ms",
-    "--r": "-28deg",
-  },
-];
 
 function Wordmark({ className = "w-23 sm:w-27" }: { className?: string }) {
   return (
