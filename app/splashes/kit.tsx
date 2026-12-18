@@ -122,10 +122,10 @@ export function shader(
 }
 
 /**
- * The domain, with "2026, wrapped." under it, drawn white on a transparent viewport-sized
+ * The domain, with "2026, wrapped." under it unless tag is false, drawn white on a transparent viewport-sized
  * canvas: a mask for effects that build the words out of something else.
  */
-export function textMask(domain: string, scale = 1) {
+export function textMask(domain: string, scale = 1, tag = true) {
   const w = Math.round(innerWidth * scale);
   const h = Math.round(innerHeight * scale);
   const canvas = Object.assign(document.createElement("canvas"), {
@@ -139,8 +139,10 @@ export function textMask(domain: string, scale = 1) {
   ctx.textBaseline = "middle";
   ctx.font = `bold ${size}px Arial, Helvetica, sans-serif`;
   ctx.fillText(domain, w / 2, h * 0.46);
-  ctx.font = `bold ${size * 0.36}px Arial, Helvetica, sans-serif`;
-  ctx.fillText("2026, wrapped.", w / 2, h * 0.46 + size * 0.95);
+  if (tag) {
+    ctx.font = `bold ${size * 0.36}px Arial, Helvetica, sans-serif`;
+    ctx.fillText("2026, wrapped.", w / 2, h * 0.46 + size * 0.95);
+  }
   return canvas;
 }
 

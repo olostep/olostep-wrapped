@@ -72,6 +72,13 @@ const SPLASHES: Splash[] = [
     tech: "GSAP Flip · SplitText",
     Scene: dynamic(() => import("./splashes/unfold")),
   },
+  {
+    id: "strings",
+    name: "Strings",
+    feel: "Rows of fine lines unspool from your click and get plucked; where they cross your domain they thicken into letters.",
+    tech: "WebGL shader · GSAP",
+    Scene: dynamic(() => import("./splashes/strings")),
+  },
 ];
 
 function subscribeToMotion(notify: () => void) {
