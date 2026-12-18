@@ -138,3 +138,7 @@ The CLI prints a job ID and progress to stderr, then the stored JSON to stdout. 
 - Poll `GET /api/jobs?id=<id>` every few seconds until `result` is set. Inspect `tasks`, `screening`, `reports` and `cards`. Match card evidence IDs to report evidence for quotes and source URLs.
 
 A full run uses discovery, five parallel specialists, up to two follow-ups and one combined fact-check and writing call. `remainingCredits` counts internal task slots, not the provider bill. Reports include model token usage when available. Model verification can miss context, so check the sources before publishing. Screenshot links are hosted by Olostep and may expire.
+
+### Local results page
+
+Run `npm run research:local` and open [127.0.0.1:3100](http://127.0.0.1:3100/). The loopback server requires a development database and starts a worker. Submit a domain to run live research with the configured providers. The page shows preliminary findings while polling, then cards and source excerpts. Reopen the job URL to resume viewing it.

@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Company Wrapped · Local research</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #f6f5fb;
+      background:
+        radial-gradient(ellipse at top right, #30204f, transparent 58%), #121118;
+      min-height: 100vh;
+      font: 16px/1.5 system-ui;
+    }
+    main {
+      max-width: 780px;
+      padding: 7vh 22px;
+      margin: auto;
+    }
+    small,
+    a {
+      color: #c4f985;
+    }
+    small {
+      letter-spacing: 0.14em;
+      font-weight: 650;
+    }
+    h1 {
+      font-size: clamp(38px, 7vw, 72px);
+      line-height: 1;
+      letter-spacing: -0.06em;
+      margin: 20px 0 32px;
+    }
+    em {
+      color: #c5afff;
+    }
+    form {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    input,
+    button {
+      font: inherit;
+      border-radius: 13px;
+      padding: 14px 18px;
+    }
+    input {
+      flex: 1;
+      min-width: 0;
+      background: #211f2b;
+      color: inherit;
+      border: 1px solid #625875;
+    }
+    button {
+      background: #c4f985;
+      color: #191621;
+      border: none;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
+    article {
+      background: #211e2c;
+      border: 1px solid #413951;
+      border-radius: 18px;
+      margin: 14px 0;
+      padding: 22px;
+      overflow-wrap: anywhere;
+    }
+    h2,
+    h3 {
+      line-height: 1.15;
+      margin: 10px 0;
+    }
+    h2 {
+      font-size: 30px;
+    }
+    h3 {
+      font-size: 22px;
+    }
+    p,
+    summary {
+      color: #ccc6dc;
+    }
+    summary {
+      cursor: pointer;
+    }
+    blockquote {
+      margin: 12px 0;
+      padding-left: 16px;
+      border-left: 2px solid #9985cc;
+    }
+    section {
+      margin-top: 30px;
+    }
+  </style>
+  <main>
+    <small>OLOSTEP / LOCAL RESEARCH</small>
+    <h1>Your company,<br /><em>wrapped.</em></h1>
+    <form>
+      <input
+        aria-label="Company domain"
+        required
+        placeholder="langfuse.com"
+        autocomplete="off"
+        maxlength="512"
+      /><button>Run research →</button>
+    </form>
+    <p id="status" role="status">
+      Enter a domain to research this year’s public milestones.
+    </p>
+    <section></section>
+  </main>
+  <script>
+    const $ = (s) => document.querySelector(s),
+      field = $("input"),
+      out = $("section"),
+      statusLine = $("#status");
+    const headers = { "X-Local-Research": "1" };
+    function add(parent, tag, text) {
+      const n = document.createElement(tag);
+      n.textContent = text;
+      parent.append(n);
+      return n;
+    }
+    function show(job) {
+      const facts = Object.values(job.reports).flatMap((r) => r.evidence);
+      const done = job.tasks.filter(
+        (t) => t.status === "done" || t.status === "failed",
+      ).length;
+      const stages = {
+        resolve: "Searching the web and reading the website",
+        dispatch: "Researching milestones",
+        "review-gaps": "Following leads",
+        verify: "Checking sources",
+      };
+      statusLine.textContent =
+        job.reason ||
+        (job.result
+          ? "Research complete"
+          : (stages[job.stage] || "Starting") +
+            " · " +
+            done +
+            " of " +
+            job.tasks.length +
+            " tasks finished");
+      out.replaceChildren();
+      add(out, "h2", job.company + " · " + job.year);
+      if (job.failedTasks?.length)
+        add(out, "p", "Unavailable tasks — " + job.failedTasks.join(", "));
+      function evidence(parent, f) {
+        const d = add(parent, "details", "");
+        add(d, "summary", "Evidence · " + new URL(f.sourceUrl).hostname);
+        add(d, "blockquote", f.quote);
+        const link = add(d, "a", "Read source ↗");
+        link.href = f.sourceUrl;
+        link.rel = "noopener noreferrer";
+        link.target = "_blank";
+      }
+      for (const c of job.cards) {
+        const a = add(out, "article", "");
+        add(a, "h3", c.headline);
+        add(a, "p", c.copy);
+        for (const f of facts.filter((f) => c.evidenceIds.includes(f.id)))
+          evidence(a, f);
+      }
+      if (!job.cards.length && facts.length) {
+        add(out, "p", "Preliminary findings · Unverified");
+        for (const f of facts) {
+          const a = add(out, "article", "");
+          add(a, "h3", f.claim);
+          evidence(a, f);
+        }
+      }
+    }
+    let timer,
+      version = 0;
+    async function poll(id, v) {
+      try {
+        const r = await fetch("/job?id=" + encodeURIComponent(id), { headers });
+        if (!r.ok) throw Error();
+        const job = await r.json();
+        if (v !== version) return;
+        if (!field.value) field.value = job.domain;
+        show(job);
+        if (!job.result) timer = setTimeout(() => poll(id, v), 2000);
+      } catch {
+        if (v === version)
+          statusLine.textContent = "Unable to load research. Refresh to retry.";
+      }
+    }
+    $("form").onsubmit = async (e) => {
+      e.preventDefault();
+      clearTimeout(timer);
+      const v = ++version;
+      $("button").disabled = true;
+      out.replaceChildren();
+      statusLine.textContent = "Starting research…";
+      try {
+        const r = await fetch(
+          "/job?domain=" + encodeURIComponent(field.value.trim()),
+          { method: "POST", headers },
+        );
+        if (!r.ok)
+          throw Error(
+            r.status === 400
+              ? "Enter a valid public domain."
+              : "Could not start research.",
+          );
+        const { id } = await r.json();
+        history.replaceState(null, "", "?id=" + id);
+        poll(id, v);
+      } catch (err) {
+        statusLine.textContent = err.message;
+      } finally {
+        $("button").disabled = false;
+      }
+    };
+    const id = new URLSearchParams(location.search).get("id");
+    if (id) poll(id, version);
+  </script>
+</html>
