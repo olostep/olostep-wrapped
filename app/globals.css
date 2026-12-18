@@ -275,134 +275,200 @@ a:focus-visible {
   }
 }
 
-/* Domain resolves: a soft brand pulse around the field that invites the click. */
-.domain-box.dns-live {
-  border-color: var(--color-brand);
-  animation: dns-pulse 2.2s ease-out infinite;
+/* Domain field mood. Valid and live: the box turns a soft green and hums,
+   a slow breath of glow with light gliding along the border. */
+.domain-box {
+  position: relative;
+  transition:
+    border-color 0.5s ease,
+    background-color 0.5s ease,
+    box-shadow 0.5s ease;
 }
-@keyframes dns-pulse {
-  0% {
-    box-shadow:
-      0 0 0 0 #1369e650,
-      0 2px 5px #0a25400a;
-  }
-  70%,
+.domain-box[data-dns="checking"] {
+  border-color: #b9c1cc;
+}
+.domain-box[data-dns="fail"] {
+  border-color: #efb7b7;
+  background-color: #fffafa;
+}
+.domain-box[data-dns="ok"] {
+  border-color: #3ecf8e;
+  background-color: #f4fcf8;
+  animation: dns-hum 3.2s ease-in-out infinite;
+}
+.domain-box[data-dns="ok"]::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, #10b981cc, transparent)
+    no-repeat;
+  background-size: 35% 100%;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+  animation: dns-glide 3.2s ease-in-out infinite;
+}
+@keyframes dns-hum {
+  0%,
   100% {
     box-shadow:
-      0 0 0 14px #1369e600,
+      0 0 0 1px #10b98118,
+      0 0 12px 0 #10b98120,
       0 2px 5px #0a25400a;
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px #10b98114,
+      0 0 30px 6px #10b98138,
+      0 2px 5px #0a25400a;
+  }
+}
+@keyframes dns-glide {
+  from {
+    background-position: -40% 0;
+  }
+  to {
+    background-position: 140% 0;
   }
 }
 
-/* Submit: a 2 s brand-blue burst over the whole screen. */
-.wow {
+/* Submit: an ink wash on paper. Drops of brand blue bloom with soft, pooled
+   edges, drift and turn at their own pace, then the whole wash fades away. */
+.wash {
   position: fixed;
   inset: 0;
   z-index: 100;
   display: grid;
   place-items: center;
   overflow: hidden;
+  isolation: isolate;
   pointer-events: none;
-  animation: wow-out 2s ease forwards;
+  animation: wash-out 3.6s cubic-bezier(0.45, 0, 0.25, 1) forwards;
 }
-.wow::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: #fff;
-  opacity: 0;
-  animation: wow-flash 0.5s ease-out 0.45s;
-}
-@keyframes wow-out {
+@keyframes wash-out {
   0%,
-  80% {
+  76% {
     opacity: 1;
   }
   100% {
     opacity: 0;
   }
 }
-@keyframes wow-flash {
-  from {
-    opacity: 0.85;
-  }
-  to {
-    opacity: 0;
-  }
-}
-.wow-burst {
+.wash-paper {
   position: absolute;
   inset: 0;
-  background: radial-gradient(
-    circle at center,
-    #4d94ff,
-    var(--color-brand) 50%,
-    #0a2540
-  );
-  clip-path: circle(0% at 50% 50%);
-  animation: wow-burst 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  background: #fbfaf6;
+  animation: wash-paper 0.6s ease-out both;
 }
-@keyframes wow-burst {
-  to {
-    clip-path: circle(150% at 50% 50%);
-  }
-}
-.wow-rays {
-  position: absolute;
-  width: 220vmax;
-  height: 220vmax;
-  background: repeating-conic-gradient(
-    #ffffff26 0deg 5deg,
-    transparent 5deg 15deg
-  );
-  animation: wow-rays 2s ease-out forwards;
-}
-@keyframes wow-rays {
+@keyframes wash-paper {
   from {
     opacity: 0;
-    transform: rotate(0) scale(0.4);
-  }
-  30% {
-    opacity: 1;
   }
   to {
-    opacity: 0.5;
-    transform: rotate(45deg) scale(1);
+    opacity: 1;
   }
 }
-.wow-text {
+.wash-ink {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--s);
+  height: var(--s);
+  margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  border-radius: 43% 57% 61% 39% / 45% 41% 59% 55%;
+  /* Watercolour pools at the edge: lighter centre, darker rim, soft bleed. */
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--c) 55%, transparent) 0%,
+    color-mix(in srgb, var(--c) 72%, transparent) 62%,
+    var(--c) 84%,
+    transparent 100%
+  );
+  filter: blur(10px);
+  mix-blend-mode: multiply;
+  will-change: transform, opacity;
+  animation: wash-bloom 3.6s cubic-bezier(0.22, 1, 0.36, 1) var(--d) both;
+}
+@keyframes wash-bloom {
+  0% {
+    opacity: 0;
+    transform: translate(var(--x), var(--y)) scale(0.05) rotate(0deg);
+  }
+  10% {
+    opacity: 0.9;
+  }
+  45% {
+    transform: translate(var(--x), var(--y)) scale(1)
+      rotate(calc(var(--r) * 0.55));
+  }
+  100% {
+    opacity: 0.8;
+    transform: translate(calc(var(--x) * 1.35), calc(var(--y) * 1.35))
+      scale(1.18) rotate(var(--r));
+  }
+}
+.wash-grain {
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.45  0 0 0 0 0.42  0 0 0 0 0.38  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  mix-blend-mode: multiply;
+  opacity: 0.35;
+}
+.wash-text {
   position: relative;
+  padding: 0 1.5rem;
   color: #fff;
   text-align: center;
-  font-size: clamp(2.5rem, 9vw, 7.5rem);
+  font-size: clamp(2.5rem, 8vw, 6.5rem);
   line-height: 0.95;
   letter-spacing: -0.04em;
   overflow-wrap: anywhere;
-  padding: 0 1rem;
-  animation: wow-pop 0.9s cubic-bezier(0.2, 1.4, 0.4, 1) 0.2s both;
+  text-shadow: 0 4px 40px #0a254066;
+  animation: wash-text 3.6s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.wow-text span {
+.wash-text span {
   display: block;
-  margin-top: 0.3em;
-  font-size: 0.4em;
-  opacity: 0.85;
+  margin-top: 0.35em;
+  font-size: 0.38em;
+  letter-spacing: -0.01em;
+  opacity: 0.9;
 }
-@keyframes wow-pop {
-  from {
+/* The words float in a beat late and sway a little as they settle. */
+@keyframes wash-text {
+  0%,
+  22% {
     opacity: 0;
-    transform: scale(0.5);
+    transform: translateY(24px) rotate(-2.5deg);
   }
-  to {
+  48% {
     opacity: 1;
-    transform: none;
+    transform: translateY(0) rotate(1deg);
+  }
+  66% {
+    transform: translateY(-3px) rotate(-0.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(-8px) rotate(0deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .domain-box.dns-live {
+  .domain-box[data-dns="ok"],
+  .domain-box[data-dns="ok"]::after {
     animation: none;
   }
-  .wow {
-    animation-duration: 0.01s;
+  .wash {
+    animation-duration: 1.2s;
+  }
+  .wash-ink,
+  .wash-text {
+    animation: none;
+  }
+  .wash-ink {
+    transform: translate(var(--x), var(--y));
   }
 }
 

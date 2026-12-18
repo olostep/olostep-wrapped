@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type CSSProperties,
   type FormEvent,
   useEffect,
   useState,
@@ -26,20 +27,11 @@ type Slide = (typeof SLIDES)[number];
 
 type DnsStatus = "idle" | "checking" | "ok" | "fail";
 
-function dnsHint(status: DnsStatus, domain: string) {
-  switch (status) {
-    case "idle":
-      return {
-        text: "Free to use. No sign-up required.",
-        tone: "text-mute",
-      };
-    case "checking":
-      return { text: `Checking ${domain}…`, tone: "text-mute" };
-    case "ok":
-      return { text: `✓ ${domain} is live`, tone: "text-emerald-700" };
-    case "fail":
-      return { text: `Can't find ${domain}. Typo?`, tone: "text-red-700" };
-  }
+// Spoken status for screen readers; sighted people read the field itself.
+function dnsAnnouncement(status: DnsStatus, domain: string) {
+  if (status === "ok") return `${domain} found`;
+  if (status === "fail") return `Can't find ${domain}`;
+  return "";
 }
 
 // ?domain=acme.com (or a full URL) fills the field and starts, so a link can target a site.
@@ -118,7 +110,7 @@ export default function Home() {
           text: `Research for ${reading} · See progress and results`,
           tone: "text-mute",
         }
-      : dnsHint(dnsStatus, preview);
+      : { text: "Free to use. No sign-up required.", tone: "text-mute" };
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -157,7 +149,7 @@ export default function Home() {
   return (
     <div className="overflow-x-clip">
       <ExperimentsBar value={tab} onChange={setTab} />
-      {wow && <Wow key={attempt} domain={wow} onDone={() => setWow(null)} />}
+      {wow && <Wash key={attempt} domain={wow} onDone={() => setWow(null)} />}
       <header className="sticky top-0 z-20 h-[57px] border-b border-black/8 bg-white/80 backdrop-blur-sm md:h-[66px]">
         <div className="page-width flex h-full items-center justify-between">
           <div className="flex items-center gap-2.5 sm:gap-4">
@@ -197,9 +189,7 @@ export default function Home() {
                 <label htmlFor="domain" className="sr-only">
                   Company domain
                 </label>
-                <div
-                  className={`domain-box ${dnsStatus === "ok" ? "dns-live" : ""}`}
-                >
+                <div className="domain-box" data-dns={dnsStatus}>
                   <Globe className="size-5 shrink-0 text-mute" />
                   <input
                     id="domain"
@@ -223,18 +213,6 @@ export default function Home() {
                     }}
                     className="min-w-0 flex-1 py-3 outline-none placeholder:text-[#838891] sm:text-lg"
                   />
-                  {dnsStatus !== "idle" && (
-                    <span
-                      aria-hidden
-                      className={
-                        dnsStatus === "checking"
-                          ? "size-2 shrink-0 rounded-full bg-mute motion-safe:animate-pulse"
-                          : dnsStatus === "ok"
-                            ? "size-2 shrink-0 rounded-full bg-emerald-600"
-                            : "size-2 shrink-0 rounded-full bg-red-600"
-                      }
-                    />
-                  )}
                   <button type="submit" className="primary-button">
                     Wrap my year <Arrow />
                   </button>
@@ -245,6 +223,9 @@ export default function Home() {
                   aria-live="polite"
                 >
                   {hint.text}
+                </p>
+                <p className="sr-only" aria-live="polite">
+                  {dnsAnnouncement(dnsStatus, preview)}
                 </p>
               </form>
             </section>
@@ -361,25 +342,67 @@ function ExperimentsBar({
   );
 }
 
-/** ~2 s full-screen celebration after submit, then back to the page underneath. */
-function Wow({ domain, onDone }: { domain: string; onDone: () => void }) {
+/**
+ * Submit moment: ink blooms across paper in brand blues, drifts and turns slowly,
+ * the domain floats up, then the wash fades back to the page. Loose and unhurried.
+ */
+function Wash({ domain, onDone }: { domain: string; onDone: () => void }) {
   return (
     <div
       aria-hidden
-      className="wow"
+      className="wash"
       onAnimationEnd={(event) => {
-        if (event.animationName === "wow-out") onDone();
+        if (event.animationName === "wash-out") onDone();
       }}
     >
-      <div className="wow-burst" />
-      <div className="wow-rays" />
-      <p className="wow-text font-display">
+      <div className="wash-paper" />
+      {INK.map((ink, i) => (
+        <div key={i} className="wash-ink" style={ink as CSSProperties} />
+      ))}
+      <div className="wash-grain" />
+      <p className="wash-text font-display">
         {domain}
         <span>2026, wrapped.</span>
       </p>
     </div>
   );
 }
+
+// Each drop: colour, size, offset from centre, start delay, how far it turns while it drifts.
+const INK = [
+  {
+    "--c": "#1369e6",
+    "--s": "110vmax",
+    "--x": "-16vw",
+    "--y": "8vh",
+    "--d": "0ms",
+    "--r": "38deg",
+  },
+  {
+    "--c": "#7fb0ff",
+    "--s": "80vmax",
+    "--x": "24vw",
+    "--y": "-16vh",
+    "--d": "180ms",
+    "--r": "-52deg",
+  },
+  {
+    "--c": "#b9d6ff",
+    "--s": "70vmax",
+    "--x": "6vw",
+    "--y": "24vh",
+    "--d": "340ms",
+    "--r": "64deg",
+  },
+  {
+    "--c": "#0b3a8c",
+    "--s": "52vmax",
+    "--x": "-3vw",
+    "--y": "-2vh",
+    "--d": "560ms",
+    "--r": "-28deg",
+  },
+];
 
 function Wordmark({ className = "w-23 sm:w-27" }: { className?: string }) {
   return (
