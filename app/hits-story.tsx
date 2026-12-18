@@ -4,13 +4,7 @@
 // what we know at once (the brand, its pitch), adds the band and the charts when
 // the scout reports, keeps a live studio scene while research runs, and slots in
 // each finding as a track the moment the editor writes it.
-import {
-  type CSSProperties,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 
 import type { BrandTheme } from "./brand-theme";
 import { Label, Stencil, artFor } from "./record-art";
@@ -132,18 +126,17 @@ export default function HitsStory({
   const { palette } = artFor(domain, theme);
   const [sleeve, ink, accent] = palette;
 
-  // The scene we're leaving stays underneath while the new one wipes in.
-  const [prev, setPrev] = useState<{
-    track: Track;
-    layout: Layout;
-    at: number;
-  } | null>(null);
-  const shown = useRef({ track, layout, at });
-  useEffect(() => {
-    if (shown.current.track.id === track.id) return;
-    setPrev(shown.current);
-    shown.current = { track, layout, at };
-  }, [track, layout, at]);
+  // The scene we're leaving stays underneath, untouched, while the new one
+  // wipes in. It's tracked during render (not in an effect) and keeps its key,
+  // so React never unmounts and remounts it: its text doesn't vanish and replay.
+  type Shown = { track: Track; layout: Layout; at: number };
+  const [shown, setShown] = useState<Shown>({ track, layout, at });
+  const [prev, setPrev] = useState<Shown | null>(null);
+  if (shown.track.id !== track.id || shown.at !== at) {
+    if (shown.track.id !== track.id) setPrev(shown);
+    setShown({ track, layout, at });
+  }
+  const outgoing = prev && prev.track.id !== track.id ? prev : null;
   // Drop it once the wipe is over, even if animations don't run (background tab, reduced motion).
   useEffect(() => {
     if (!prev) return;
@@ -194,12 +187,15 @@ export default function HitsStory({
         go(event.clientX < window.innerWidth / 3 ? at - 1 : at + 1);
       }}
     >
-      {prev && (
+      {[
+        ...(outgoing ? [{ ...outgoing, still: true }] : []),
+        { track, layout, at, still: false },
+      ].map((s) => (
         <Scene
-          key={prev.track.id + "-prev"}
-          track={prev.track}
-          layout={prev.layout}
-          at={prev.at}
+          key={s.track.id}
+          track={s.track}
+          layout={s.layout}
+          at={s.at}
           domain={domain}
           theme={theme}
           run={run}
@@ -207,22 +203,9 @@ export default function HitsStory({
           retry={retry}
           onExit={onExit}
           onReplay={() => go(0)}
-          static
+          static={s.still}
         />
-      )}
-      <Scene
-        key={track.id}
-        track={track}
-        layout={layout}
-        at={at}
-        domain={domain}
-        theme={theme}
-        run={run}
-        error={error}
-        retry={retry}
-        onExit={onExit}
-        onReplay={() => go(0)}
-      />
+      ))}
 
       {/* One disc across every scene: it glides to each layout's spot. */}
       <div className="ghs-disc" aria-hidden>
