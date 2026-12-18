@@ -30,7 +30,20 @@ See the [research pipeline proposal](PIPELINE.md) for the diagram and how agents
 
 ## Pipeline test data
 
-[datasets/companies.csv](datasets/companies.csv) contains 200 companies. Feed `domain` to the pipeline and use `company_name` to check which business it found.
+[datasets/companies.csv](datasets/companies.csv) contains 200 companies. Feed `domain` to the pipeline and use `company_name` to check which business it found. Each company has one `category` based on its main business. For example, Monzo falls under finance and Dexcom under health and care.
+
+```mermaid
+pie showData
+    title Company mix by category (200 companies)
+    "Technology (33%)" : 66
+    "Consumer goods and crafts (21%)" : 42
+    "Industry and energy (15.5%)" : 31
+    "Food and drink (11%)" : 22
+    "Transport and travel (9%)" : 18
+    "Health and care (4%)" : 8
+    "Services and entertainment (3.5%)" : 7
+    "Finance (3%)" : 6
+```
 
 The first 44 companies come from the [Devon County Show](https://devoncountyshow.co.uk/traders-list/) and the next 26 from [McConkey’s Market](https://www.mcconkeysmarket.com/craft-vendors). These listings give you a place to check event mentions for smaller businesses. The next 80 mix [Hacker News launches](https://news.ycombinator.com/launches?next=46232434) with international companies across industries. The last 50 are a tech-only sample covering developer tools, security, business software, AI, hardware and robotics.
 
