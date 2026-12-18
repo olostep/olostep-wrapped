@@ -4,6 +4,8 @@ This is a hackathon. Build the working feature as fast as possible. Code quality
 
 Agents own this repo. Work in small iterations: one slice of the feature, then commit and push to `main` before starting the next. Do not wait for a separate commit or push instruction.
 
+Keep `README.md` current in the same iteration. When the product, flow, audience, or data sources change, update the README before pushing.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
