@@ -10,6 +10,8 @@ import { z } from "zod";
 
 const EnvSchema = z.object({
   OLOSTEP_API_KEY: z.string().min(1),
+  // Postgres (see AGENTS.md). Make it .min(1) once code depends on the database.
+  DATABASE_URL: z.string().default(""),
   NODE_ENV: z
     .enum(["development", "production", "test"])
     .default("development"),

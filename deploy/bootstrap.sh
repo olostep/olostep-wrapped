@@ -66,6 +66,64 @@ wrapped.olostep.com {
 EOF
 systemctl reload-or-restart caddy
 
+# Postgres 16, open to the internet because devs have no AWS access (hackathon): TLS only, password
+# auth. wrapped_app (the app, localhost only) owns database wrapped; the shared dev role can't
+# connect to it and creates one dev_<name> database per person. Passwords come from Parameter Store.
+apt-get install -y postgresql
+pgconf=/etc/postgresql/16/main
+install -d -o postgres -g postgres -m 700 /etc/postgresql/wrapped-ssl
+if [[ ! -f /etc/postgresql/wrapped-ssl/server.crt ]]; then # self-signed until Caddy has a certificate
+  install -o postgres -g postgres -m 644 /etc/ssl/certs/ssl-cert-snakeoil.pem /etc/postgresql/wrapped-ssl/server.crt
+  install -o postgres -g postgres -m 600 /etc/ssl/private/ssl-cert-snakeoil.key /etc/postgresql/wrapped-ssl/server.key
+fi
+cat >/usr/local/bin/olostep-wrapped-pg-cert <<'EOF'
+#!/usr/bin/env bash
+# Gives Postgres a copy of Caddy's certificate for wrapped.olostep.com. Runs daily (cron) to follow renewals.
+set -euo pipefail
+crt=$(find /var/lib/caddy -name wrapped.olostep.com.crt -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2)
+[[ -n $crt ]] || { echo "Caddy has no certificate for wrapped.olostep.com yet" >&2; exit 1; }
+install -o postgres -g postgres -m 644 "$crt" /etc/postgresql/wrapped-ssl/server.crt
+install -o postgres -g postgres -m 600 "${crt%.crt}.key" /etc/postgresql/wrapped-ssl/server.key
+systemctl reload postgresql
+EOF
+chmod 755 /usr/local/bin/olostep-wrapped-pg-cert
+ln -sf /usr/local/bin/olostep-wrapped-pg-cert /etc/cron.daily/olostep-wrapped-pg-cert
+cat >$pgconf/conf.d/wrapped.conf <<'EOF'
+listen_addresses = '*'
+max_connections = 300
+shared_buffers = 2GB
+password_encryption = scram-sha-256
+ssl = on
+ssl_cert_file = '/etc/postgresql/wrapped-ssl/server.crt'
+ssl_key_file = '/etc/postgresql/wrapped-ssl/server.key'
+EOF
+cat >$pgconf/pg_hba.conf <<'EOF'
+# TYPE  DATABASE  USER         ADDRESS        METHOD
+local   all       all                         peer
+host    wrapped   wrapped_app  127.0.0.1/32   scram-sha-256
+host    wrapped   wrapped_app  ::1/128        scram-sha-256
+hostssl all       dev          0.0.0.0/0      scram-sha-256
+hostssl all       dev          ::/0           scram-sha-256
+EOF
+systemctl restart postgresql
+olostep-wrapped-pg-cert || echo "Postgres keeps the self-signed certificate for now"
+set +x # passwords below must never reach a log
+db_pw() { /snap/bin/aws ssm get-parameter --region us-east-1 --with-decryption --name "$1" --query Parameter.Value --output text |
+  python3 -c 'import sys, urllib.parse; print(urllib.parse.urlsplit(sys.stdin.read().strip()).password)'; }
+app_pw=$(db_pw /olostep-wrapped/prod/DATABASE_URL)
+dev_pw=$(db_pw /olostep-wrapped/dev/DATABASE_URL)
+[[ $app_pw =~ ^[0-9a-f]{48}$ && $dev_pw =~ ^[0-9a-f]{48}$ ]] || { echo "database passwords missing in Parameter Store" >&2; exit 1; }
+sudo -u postgres psql -q -v ON_ERROR_STOP=1 <<SQL
+SELECT 'CREATE ROLE wrapped_app LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'wrapped_app') \gexec
+SELECT 'CREATE ROLE dev LOGIN CREATEDB' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'dev') \gexec
+ALTER ROLE wrapped_app PASSWORD '$app_pw';
+ALTER ROLE dev PASSWORD '$dev_pw';
+SELECT 'CREATE DATABASE wrapped OWNER wrapped_app' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'wrapped') \gexec
+REVOKE CONNECT ON DATABASE wrapped FROM PUBLIC;
+SQL
+unset app_pw dev_pw
+set -x
+
 cat >/usr/local/bin/olostep-wrapped-deploy <<'DEPLOY'
 #!/usr/bin/env bash
 # Deploys one commit: olostep-wrapped-deploy <40-character sha>. Run as root through SSM Run Command
