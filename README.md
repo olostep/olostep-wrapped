@@ -67,6 +67,10 @@ This repo is public, so every secret is an env var. `lib/env.ts` is the only fil
 
 Pipeline runs can be traced to [Langfuse](https://langfuse.com), one trace per job. Set `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` to turn it on, and `LANGFUSE_CAPTURE_IO=1` to also record prompts and page content. See [Tracing in PIPELINE.md](PIPELINE.md#tracing) for the helpers.
 
+## Contracts and evals
+
+`lib/contracts.ts` holds the zod schemas and types for Job, Task, Evidence and Card. `lib/evals/checks.ts` has pure checks on a finished job's cards: every card rests on verified evidence, the evidence has a source and a date in the recap year, no launch is counted twice, and every number in the copy appears in a supporting quote. `runJobChecks` in `lib/evals/run.ts` runs them and sends one boolean score per check to the job's Langfuse trace. Fixtures are in `lib/evals/fixtures/`.
+
 ## How we work
 
 - **Push straight to `main`.** That's the default. Branches and PRs are fine for risky changes or when you want a review.

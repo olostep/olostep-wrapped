@@ -24,13 +24,14 @@ import {
 import { trace, type SpanContext } from "@opentelemetry/api";
 import type { SpanExporter } from "@opentelemetry/sdk-trace-base";
 import { NodeTracerProvider } from "@opentelemetry/sdk-trace-node";
+import type { Agent } from "./contracts";
 import { env } from "./env";
 
 export type TracedJob = { id: string };
 
 export type TracedTask = {
   id: string;
-  agent: "product" | "people" | "social" | "media" | "history";
+  agent: Agent;
   question: string;
   parentTaskId?: string | null;
 };

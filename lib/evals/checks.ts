@@ -1,0 +1,153 @@
+// Checks on a finished job's cards. Pure functions: no I/O, no model calls.
+// Each looks at every card and returns one result; `reason` names the first
+// problem found.
+import type { Card, Evidence, Job } from "../contracts";
+
+export type CheckInput = { job: Job; cards: Card[]; evidence: Evidence[] };
+export type CheckResult = { name: string; pass: boolean; reason: string };
+export type Check = (input: CheckInput) => CheckResult;
+
+const ok = (name: string): CheckResult => ({ name, pass: true, reason: "ok" });
+const fail = (name: string, reason: string): CheckResult => ({
+  name,
+  pass: false,
+  reason,
+});
+
+function byId(evidence: Evidence[]): Map<string, Evidence> {
+  return new Map(evidence.map((e) => [e.id, e]));
+}
+
+/** The card's evidence that exists. Missing IDs are cardHasVerifiedEvidence's job. */
+function supporting(card: Card, index: Map<string, Evidence>): Evidence[] {
+  return card.evidenceIds.flatMap((id) => index.get(id) ?? []);
+}
+
+/** The card has at least one evidence ID; each exists and is verified. */
+export const cardHasVerifiedEvidence: Check = ({ cards, evidence }) => {
+  const name = "cardHasVerifiedEvidence";
+  const index = byId(evidence);
+  for (const card of cards) {
+    if (card.evidenceIds.length === 0) {
+      return fail(name, `"${card.headline}" has no evidence`);
+    }
+    for (const id of card.evidenceIds) {
+      const item = index.get(id);
+      if (!item) {
+        return fail(name, `"${card.headline}" cites missing evidence ${id}`);
+      }
+      if (item.verificationStatus !== "verified") {
+        return fail(
+          name,
+          `"${card.headline}" cites ${item.verificationStatus} evidence ${id}`,
+        );
+      }
+    }
+  }
+  return ok(name);
+};
+
+/** Each supporting evidence has an http(s) source and an event date in the job's year. */
+export const cardEvidenceHasSource: Check = ({ job, cards, evidence }) => {
+  const name = "cardEvidenceHasSource";
+  const index = byId(evidence);
+  for (const card of cards) {
+    for (const item of supporting(card, index)) {
+      if (!/^https?:\/\/\S+$/i.test(item.sourceUrl)) {
+        return fail(name, `evidence ${item.id} has no http(s) source URL`);
+      }
+      if (!item.eventDate.startsWith(`${job.year}-`)) {
+        return fail(
+          name,
+          `evidence ${item.id} is dated ${item.eventDate}, outside ${job.year}`,
+        );
+      }
+    }
+  }
+  return ok(name);
+};
+
+function normalizeUrl(raw: string): string {
+  try {
+    const url = new URL(raw);
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    return `${host}${url.pathname.replace(/\/+$/, "")}${url.search}`;
+  } catch {
+    return raw.trim().toLowerCase();
+  }
+}
+
+function normalizeClaim(claim: string): string {
+  return claim
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/** The keys under which an evidence item counts as "the same event" as another. */
+function eventKeys(item: Evidence): string[] {
+  return [
+    `source ${normalizeUrl(item.sourceUrl)}`,
+    `claim "${normalizeClaim(item.claim)}" on ${item.eventDate}`,
+  ];
+}
+
+/**
+ * No two cards rest on evidence for the same event: the same source URL, or
+ * the same normalized claim and event date. Five posts about one launch are
+ * one card citing five sources, not five cards.
+ */
+export const noDuplicateLaunches: Check = ({ cards, evidence }) => {
+  const name = "noDuplicateLaunches";
+  const index = byId(evidence);
+  const seen = new Map<string, Card>();
+  for (const card of cards) {
+    const keys = new Set(supporting(card, index).flatMap(eventKeys));
+    for (const key of keys) {
+      const other = seen.get(key);
+      if (other) {
+        return fail(
+          name,
+          `"${other.headline}" and "${card.headline}" share ${key}`,
+        );
+      }
+    }
+    for (const key of keys) seen.set(key, card);
+  }
+  return ok(name);
+};
+
+/** Numbers in a text, without thousands separators: "1,200 users" gives ["1200"]. */
+function numbersIn(text: string): string[] {
+  const matches = text.match(/\d+(?:,\d{3})*(?:\.\d+)?/g) ?? [];
+  return matches.map((n) => n.replace(/,/g, ""));
+}
+
+/** Every number in card.copy appears in a supporting quote of its verified evidence. */
+export const numbersAreSupported: Check = ({ cards, evidence }) => {
+  const name = "numbersAreSupported";
+  const index = byId(evidence);
+  for (const card of cards) {
+    const quoted = new Set(
+      supporting(card, index)
+        .filter((item) => item.verificationStatus === "verified")
+        .flatMap((item) => numbersIn(item.quote ?? "")),
+    );
+    for (const number of numbersIn(card.copy)) {
+      if (!quoted.has(number)) {
+        return fail(
+          name,
+          `"${card.headline}" says ${number}, which no supporting quote contains`,
+        );
+      }
+    }
+  }
+  return ok(name);
+};
+
+export const allChecks: Check[] = [
+  cardHasVerifiedEvidence,
+  cardEvidenceHasSource,
+  noDuplicateLaunches,
+  numbersAreSupported,
+];
