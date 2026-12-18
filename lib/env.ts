@@ -26,7 +26,18 @@ const EnvSchema = z.object({
   LANGFUSE_CAPTURE_IO: z.string().default(""),
 });
 
-const parsed = EnvSchema.safeParse(process.env);
+let parsed = EnvSchema.safeParse(process.env);
+// `next build` loads route modules, and CI has no secrets (AGENTS.md), so only the running
+// server enforces required vars: at build time, missing ones get a placeholder.
+if (!parsed.success && process.env.NEXT_PHASE === "phase-production-build") {
+  const missing = Object.fromEntries(
+    parsed.error.issues.map((issue) => [
+      String(issue.path[0]),
+      "unset-at-build",
+    ]),
+  );
+  parsed = EnvSchema.safeParse({ ...process.env, ...missing });
+}
 if (!parsed.success) {
   throw new Error(
     `Invalid environment variables (see .env.example):\n${z.prettifyError(parsed.error)}`,
