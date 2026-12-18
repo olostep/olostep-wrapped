@@ -290,41 +290,156 @@ function svgDataUrl(svg: string) {
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(out);
 }
 
-/** The header logo: an <img> or inline <svg> marked "logo", or the home link's first image. */
-function findLogo(html: string, base: string, domain: string) {
-  const header = html.slice(0, 250_000);
-  const starts: number[] = [];
-  for (const m of header.matchAll(
-    /<(?:a|div|span|img|svg|figure|picture)\b[^>]*(?:class|id|alt|aria-label|title|src|data-testid)\s*=\s*["'][^"']*logo[^"']*["'][^>]*>/gi,
-  ))
-    starts.push(m.index);
+// Marketing art, not the brand's own mark (Apple's hero is "Apple logo gift wrapped…").
+const PROMO = /hero|promo|banner|campaign|carousel|slide/i;
+
+/** The page's <header> and <nav> blocks: where a site keeps its own logo. */
+function chrome(html: string) {
+  const out: string[] = [];
+  for (const m of html.matchAll(/<(header|nav)\b[\s\S]*?<\/\1>/gi)) {
+    out.push(m[0].slice(0, 80_000));
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
+/** Where a logo might start: the home link first, then elements marked "logo". */
+function logoStarts(html: string, domain: string) {
+  const starts: { at: number; end: number }[] = [];
   const home = new RegExp(
     `<a\\b[^>]*href\\s*=\\s*["'](?:/|https?://(?:www\\.)?${domain.replace(/\./g, "\\.")}/?)["'][^>]*>`,
-    "i",
-  ).exec(header);
-  if (home) starts.push(home.index);
-  for (const at of starts.slice(0, 6)) {
-    const window = header.slice(at, at + 4000);
-    const img = /<img\b[^>]*>/i.exec(window);
-    const svg = /<svg\b[\s\S]*?<\/svg>/i.exec(window);
-    const first =
-      img && svg ? (img.index < svg.index ? img : svg) : (img ?? svg);
-    if (!first) continue;
-    if (first[0].toLowerCase().startsWith("<svg")) {
-      // Skip tiny icons (menus, chevrons): a logo has some drawing in it.
-      if (first[0].length > 300 && first[0].length < 40_000)
-        return svgDataUrl(first[0]);
-      continue;
-    }
-    const a = attrs(first[0]);
-    const src =
-      a.src && !a.src.startsWith("data:")
-        ? a.src
-        : (a["data-src"] ?? a.srcset?.split(/\s+/)[0]);
-    const url = absolute(src, base);
-    if (url) return url;
+    "gi",
+  );
+  for (const m of html.matchAll(home)) {
+    const close = html.indexOf("</a>", m.index);
+    starts.push({ at: m.index, end: close < 0 ? m.index + 4000 : close });
+    if (starts.length >= 2) break;
   }
+  for (const m of html.matchAll(
+    /<(?:a|div|span|img|svg|figure|picture)\b[^>]*>/gi,
+  )) {
+    const a = attrs(m[0]);
+    const marked = [a.class, a.id, a["aria-label"], a["data-testid"], a.src]
+      .concat(a.alt && a.alt.length <= 40 ? [a.alt] : [])
+      .some((v) => v && /logo/i.test(v));
+    if (!marked || PROMO.test(`${a.class ?? ""} ${a.src ?? ""} ${a.alt ?? ""}`))
+      continue;
+    const close = m[0].toLowerCase().startsWith("<a")
+      ? html.indexOf("</a>", m.index)
+      : -1;
+    starts.push({
+      at: m.index,
+      end: close < 0 ? m.index + 2500 : close,
+    });
+    if (starts.length >= 8) break;
+  }
+  return starts;
+}
+
+/** The first real <img> or inline <svg> in one candidate. */
+function logoIn(window: string, base: string) {
+  const img = /<img\b[^>]*>/i.exec(window);
+  const svg = /<svg\b[\s\S]*?<\/svg>/i.exec(window);
+  const first = img && svg ? (img.index < svg.index ? img : svg) : (img ?? svg);
+  if (!first) return null;
+  if (first[0].toLowerCase().startsWith("<svg"))
+    // Skip tiny icons (menus, chevrons): a logo has some drawing in it.
+    return first[0].length > 300 && first[0].length < 40_000
+      ? svgDataUrl(first[0])
+      : null;
+  const a = attrs(first[0]);
+  const src =
+    a.src && !a.src.startsWith("data:")
+      ? a.src
+      : (a["data-src"] ?? a.srcset?.split(/\s+/)[0]);
+  if (!src || PROMO.test(`${src} ${a.alt ?? ""}`)) return null;
+  return absolute(src, base);
+}
+
+/** The header logo: in <header>/<nav> first (home link, then "logo"), then anywhere. */
+function findLogo(html: string, base: string, domain: string) {
+  const page = html.slice(0, 250_000);
+  for (const region of [...chrome(page), page])
+    for (const { at, end } of logoStarts(region, domain)) {
+      const url = logoIn(region.slice(at, Math.min(end, at + 6000)), base);
+      if (url) return url;
+    }
   return null;
+}
+
+/** A nav glyph in a tall box of padding (Apple's 14×44): fine in a header, tiny anywhere else. */
+function padded(logo: string) {
+  if (!logo.startsWith("data:image/svg")) return false;
+  const box = /viewBox\s*=\s*["']([^"']+)["']/i.exec(decodeURIComponent(logo));
+  const [, , w = 0, h = 0] = (box?.[1] ?? "").split(/[\s,]+/).map(Number);
+  return w > 0 && h / w > 1.6;
+}
+
+/* ---------- Simple Icons: clean SVG marks for ~3,500 well-known brands ---------- */
+
+const SIMPLE_ICONS = "https://cdn.jsdelivr.net/npm/simple-icons@16";
+type SimpleIcon = {
+  title: string;
+  slug: string;
+  hex: string;
+  source?: string;
+  guidelines?: string;
+};
+let simpleIndex: Promise<SimpleIcon[] | null> | null = null;
+
+function simpleIcons() {
+  simpleIndex ??= text(
+    `${SIMPLE_ICONS}/data/simple-icons.json`,
+    4000,
+    "application/json",
+    2_000_000,
+  )
+    .then((page) => (page ? (JSON.parse(page.text) as SimpleIcon[]) : null))
+    .catch(() => null)
+    .then((list) => {
+      if (!list) simpleIndex = null; // try again on the next lookup
+      return list;
+    });
+  return simpleIndex;
+}
+
+const bare = (host: string) => host.toLowerCase().replace(/^www\./, "");
+const squash = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\+/g, "plus")
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]/g, "");
+
+/**
+ * The brand's mark from Simple Icons, as an inline SVG in its brand colour. Only
+ * when its source site is this domain, or its slug and title both match ours, so
+ * a small "nova.io" never gets some other Nova's logo.
+ */
+async function simpleIcon(domain: string, name: string) {
+  const list = await simpleIcons();
+  if (!list) return null;
+  const host = bare(domain);
+  const stem = squash(host.split(".")[0] ?? host);
+  const hostOf = (u?: string) =>
+    u && URL.canParse(u) ? bare(new URL(u).hostname) : "";
+  const hit =
+    list.find(
+      (i) =>
+        (hostOf(i.source) === host || hostOf(i.guidelines) === host) &&
+        (i.slug === stem || squash(i.title).includes(stem)),
+    ) ?? list.find((i) => i.slug === stem && squash(i.title) === squash(name));
+  if (!hit) return null;
+  const svg = await text(
+    `${SIMPLE_ICONS}/icons/${hit.slug}.svg`,
+    2500,
+    "image/svg+xml",
+    100_000,
+  );
+  if (!svg || !svg.text.trimStart().startsWith("<svg")) return null;
+  return svgDataUrl(svg.text.replace(/^<svg/i, `<svg fill="#${hit.hex}"`));
 }
 
 type Icon = { href: string; size: number };
@@ -410,7 +525,8 @@ async function lookup(domain: string): Promise<Brand> {
     image: null,
   };
   const page = await homepage(domain);
-  if (!page) return fallback;
+  if (!page)
+    return { ...fallback, logo: await simpleIcon(domain, fallback.name) };
   const html = page.text;
   const base = page.url;
   const head = html.slice(0, Math.max(html.search(/<\/head>/i), 60_000));
@@ -439,9 +555,14 @@ async function lookup(domain: string): Promise<Brand> {
       icons.push({ href, size: iconSize(a.sizes, href) });
   }
 
-  const [manifest, colors] = await Promise.all([
+  const name = pickName(meta, title, domain);
+  const scraped = findLogo(html, base, domain);
+  const [manifest, colors, logo] = await Promise.all([
     readManifest(manifestHref),
     stylesheetColors(html, base),
+    scraped && !padded(scraped)
+      ? scraped
+      : simpleIcon(domain, name).then((mark) => mark ?? scraped),
   ]);
   for (const icon of manifest?.json.icons ?? []) {
     const href = absolute(icon.src, manifest?.base ?? base);
@@ -462,11 +583,11 @@ async function lookup(domain: string): Promise<Brand> {
 
   return {
     domain,
-    name: pickName(meta, title, domain),
+    name,
     tagline: (meta["og:description"] || meta.description || "").slice(0, 200),
     theme,
     colors,
-    logo: findLogo(html, base, domain),
+    logo,
     icon: icons[0]?.href ?? absolute("/favicon.ico", base) ?? fallback.icon,
     image: absolute(meta["og:image"] || meta["twitter:image"], base),
   };
