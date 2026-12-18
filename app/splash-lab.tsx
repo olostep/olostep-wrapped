@@ -65,6 +65,13 @@ const SPLASHES: Splash[] = [
     tech: "GSAP MorphSVG · SplitText",
     Scene: dynamic(() => import("./splashes/bloom")),
   },
+  {
+    id: "unfold",
+    name: "Unfold",
+    feel: "The card you pressed lifts off and opens out to fill the screen, deals the year's chapters, then folds back.",
+    tech: "GSAP Flip · SplitText",
+    Scene: dynamic(() => import("./splashes/unfold")),
+  },
 ];
 
 function subscribeToMotion(notify: () => void) {
@@ -81,7 +88,7 @@ export default function SplashLab({
   const [raw, setRaw] = useState(initialDomain || "olostep.com");
   const [playing, setPlaying] = useState<{
     splash: Splash;
-    origin: { x: number; y: number };
+    origin: SplashProps["origin"];
     n: number;
   } | null>(null);
   const reduced = useSyncExternalStore(
@@ -97,7 +104,12 @@ export default function SplashLab({
     const box = event.currentTarget.getBoundingClientRect();
     setPlaying((p) => ({
       splash,
-      origin: { x: box.left + box.width / 2, y: box.top + box.height / 2 },
+      origin: {
+        x: box.left + box.width / 2,
+        y: box.top + box.height / 2,
+        w: box.width,
+        h: box.height,
+      },
       n: (p?.n ?? 0) + 1,
     }));
   }

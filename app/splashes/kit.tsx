@@ -7,8 +7,8 @@ import { type ReactNode, useEffect, useRef } from "react";
 
 export type SplashProps = {
   domain: string;
-  /** Centre of the card that was pressed, in viewport px. */
-  origin: { x: number; y: number };
+  /** Centre (x, y) and size (w, h) of the card that was pressed, in viewport px. */
+  origin: { x: number; y: number; w: number; h: number };
   onDone: () => void;
 };
 
