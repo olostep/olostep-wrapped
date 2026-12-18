@@ -446,6 +446,45 @@ a:focus-visible {
       transform: rotate(360deg);
     }
   }
+  .gh-sleeve-out {
+    animation: gh-sleeve-out 0.6s cubic-bezier(0.5, 0, 0.75, 0) both;
+  }
+  @keyframes gh-sleeve-out {
+    to {
+      opacity: 0;
+      transform: translateY(30px) rotate(5deg) scale(0.94);
+    }
+  }
+  .gh-sleeve-pull {
+    transition: transform 0.7s cubic-bezier(0.3, 1.2, 0.4, 1);
+  }
+  .gh-sleeve-busy {
+    transform: translateX(-7%) rotate(-3deg);
+  }
+  .gh-shimmer {
+    border-radius: 6px;
+    animation: gh-fade 0.4s ease both;
+  }
+  .gh-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      105deg,
+      transparent 35%,
+      rgba(255, 255, 255, 0.22) 50%,
+      transparent 65%
+    );
+    animation: gh-shimmer 1.3s ease-in-out infinite;
+  }
+  @keyframes gh-shimmer {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(100%);
+    }
+  }
   .gh-spin-slow {
     animation: gh-spin 9s linear infinite;
   }

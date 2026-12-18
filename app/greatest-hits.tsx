@@ -149,11 +149,21 @@ export default function GreatestHits({
       : "";
   const shownTheme =
     theme && theme.brand.domain === (playing?.domain ?? preview) ? theme : null;
+  // Looking the domain up, then fetching its brand: say so, and keep the old
+  // palette until the new one lands so colours change once, not twice.
+  const busy: Busy =
+    playing || !preview
+      ? null
+      : dnsState === "checking"
+        ? "dns"
+        : dnsState === "ok" && !ready
+          ? "brand"
+          : null;
 
   return (
     <div
       className={`${anton.variable} ${grotesk.variable} ${mono.variable} gh-skin gh-grain relative min-h-dvh overflow-x-clip bg-wax font-grotesk text-cream selection:bg-acid selection:text-wax`}
-      style={themeStyle(shownTheme)}
+      style={themeStyle(busy ? theme : shownTheme)}
     >
       {story ? (
         <HitsStory
@@ -169,6 +179,8 @@ export default function GreatestHits({
           error={error}
           hint={hint}
           dnsState={dnsState}
+          busy={busy}
+          preview={preview}
           domain={domain}
           theme={shownTheme}
           onSubmit={onSubmit}
@@ -201,6 +213,8 @@ function Landing({
   error,
   hint,
   dnsState,
+  busy,
+  preview,
   domain,
   theme,
   onSubmit,
@@ -210,6 +224,8 @@ function Landing({
   error: string;
   hint: string;
   dnsState: string;
+  busy: Busy;
+  preview: string;
   domain: string;
   theme: BrandTheme | null;
   onSubmit: (event: FormEvent) => void;
@@ -319,7 +335,14 @@ function Landing({
                     onChange={(event) => onType(event.target.value)}
                     className="min-w-0 flex-1 bg-transparent py-4 font-poster text-2xl tracking-wide outline-none placeholder:text-wax/25 sm:text-3xl"
                   />
-                  {theme?.icon ? (
+                  {busy ? (
+                    <span
+                      aria-hidden
+                      className="gh-fade gh-record relative grid size-8 shrink-0 place-items-center rounded-full [animation-duration:0.9s]"
+                    >
+                      <span className="size-2.5 rounded-full bg-acid" />
+                    </span>
+                  ) : theme?.icon ? (
                     // eslint-disable-next-line @next/next/no-img-element -- remote brand icon
                     <img
                       key={theme.brand.domain}
@@ -363,12 +386,23 @@ function Landing({
                 aria-live="polite"
                 className="mt-4 min-h-4 font-tape text-xs tracking-wide wrap-anywhere text-tomato"
               >
-                {hint}
+                {hint ||
+                  (busy && (
+                    <span
+                      key={busy}
+                      className="gh-fade inline-block text-cream/60 uppercase"
+                    >
+                      {busy === "dns"
+                        ? `Looking up ${preview}`
+                        : `Pulling ${preview} from the crate`}
+                      <span className="gh-dots" />
+                    </span>
+                  ))}
               </p>
             </form>
           </div>
 
-          <Turntable domain={domain} theme={theme} />
+          <Turntable domain={domain} theme={theme} busy={!!busy} />
         </section>
 
         <Strip domain={theme?.brand.name ?? domain} />
@@ -393,6 +427,8 @@ function Landing({
     </>
   );
 }
+
+type Busy = "dns" | "brand" | null;
 
 function Line({
   children,
@@ -424,14 +460,33 @@ function angleAt(el: HTMLElement, x: number, y: number) {
   );
 }
 
+type Sleeve = { key: string; domain: string; theme: BrandTheme | null };
+
 function Turntable({
   domain,
   theme,
+  busy,
 }: {
   domain: string;
   theme: BrandTheme | null;
+  busy: boolean;
 }) {
-  const playing = false;
+  // While we fetch the brand the arm drops and the sleeve slides half out.
+  const playing = busy;
+  // A new brand's sleeve drops in over the old one, which slips away underneath.
+  const key = theme?.brand.domain ?? "plain";
+  const [sleeve, setSleeve] = useState<Sleeve>({ key, domain, theme });
+  const [gone, setGone] = useState<Sleeve | null>(null);
+  if (sleeve.key !== key) {
+    setGone(sleeve);
+    setSleeve({ key, domain, theme });
+  }
+  useEffect(() => {
+    if (!gone) return;
+    const id = setTimeout(() => setGone(null), 700);
+    return () => clearTimeout(id);
+  }, [gone]);
+  const outgoing = gone && gone.key !== key ? gone : null;
   // Drag the record to scratch it: it follows the pointer around its center.
   const [scratch, setScratch] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -498,15 +553,30 @@ function Turntable({
 
         {/* Sleeve */}
         <div
-          key={theme?.brand.domain ?? "plain"}
-          id="gh-sleeve"
-          className="gh-sleeve-in absolute top-0 left-0 z-20 aspect-square h-full"
+          className={`gh-sleeve-pull absolute top-0 left-0 z-20 aspect-square h-full ${busy ? "gh-sleeve-busy" : ""}`}
         >
-          <Cover
-            domain={domain}
-            theme={theme}
-            className="shadow-[0_40px_80px_-30px_rgba(0,0,0,0.95),inset_0_0_0_1px_rgba(255,255,255,0.08)]"
-          />
+          {[
+            ...(outgoing ? [{ ...outgoing, out: true }] : []),
+            { key, domain, theme, out: false },
+          ].map((s) => (
+            <div
+              key={s.key}
+              id={s.out ? undefined : "gh-sleeve"}
+              className={`absolute inset-0 ${s.out ? "gh-sleeve-out" : "gh-sleeve-in"}`}
+            >
+              <Cover
+                domain={s.domain}
+                theme={s.theme}
+                className="shadow-[0_40px_80px_-30px_rgba(0,0,0,0.95),inset_0_0_0_1px_rgba(255,255,255,0.08)]"
+              />
+            </div>
+          ))}
+          {busy && (
+            <span
+              aria-hidden
+              className="gh-shimmer pointer-events-none absolute inset-0 overflow-hidden"
+            />
+          )}
         </div>
 
         {/* Tonearm */}
