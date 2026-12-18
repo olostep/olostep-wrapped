@@ -1,5 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
+import type { AgentState, BoardEvent, Finding } from "../lib/pipeline/board";
+import { TOPICS } from "../lib/topics";
+
+const upsert = <T extends { id: string }>(list: T[] = [], row: T) => [
+  row,
+  ...list.filter((x) => x.id !== row.id),
+];
 
 export type Run = {
   pages: number;
@@ -23,15 +30,10 @@ export type Run = {
     findings: number;
     sources: number;
   }[];
-  /** Newest findings from the shared board, live while agents run. */
-  latest?: {
-    agent: string;
-    topic: string;
-    headline: string;
-    from: string;
-    to: string;
-    url: string | null;
-  }[];
+  /** The shared board, newest first; pushed rows are applied as they land. */
+  findings?: Finding[];
+  /** Each agent run with what it is doing now. */
+  agents?: AgentState[];
   cards: { headline: string; copy: string; sources: string[] }[];
 };
 const labels: Record<string, string> = {
@@ -57,7 +59,9 @@ const order = [
 ];
 
 function taskOrder(task: Run["tasks"][number]) {
-  return order.indexOf(task.id.split("-")[0]!);
+  const i = order.indexOf(task.id.split("-")[0]!);
+  // Agents added in lib/pipeline/agents.ts run beside the researchers.
+  return i < 0 ? order.indexOf("extra") - 0.5 : i;
 }
 
 // Starts a job (or resumes `resume`) and polls it. Shared by every experiment's UI.
@@ -81,7 +85,21 @@ export function useResearchRun(
     function listen() {
       if (events || !id) return;
       events = new EventSource("/api/wrap/events?id=" + encodeURIComponent(id));
-      events.onmessage = () => {
+      events.onmessage = (message: MessageEvent<string>) => {
+        const event = JSON.parse(message.data) as BoardEvent;
+        const row = event.data;
+        if (row) {
+          setRun((run) =>
+            !run
+              ? run
+              : event.kind === "wrapped_findings"
+                ? { ...run, findings: upsert(run.findings, row as Finding) }
+                : { ...run, agents: upsert(run.agents, row as AgentState) },
+          );
+          // Pushed rows are complete; only a finished agent changes the task list.
+          if (event.kind === "wrapped_findings" || event.status === "running")
+            return;
+        }
         if (soon) return;
         soon = true;
         clearTimeout(timer);
@@ -282,6 +300,17 @@ export function Research({
                     {t.question}
                   </p>
                 )}
+                {run.agents?.find(
+                  (a) => a.taskId === t.id && a.status === "running",
+                )?.activity && (
+                  <p className="text-xs text-brand">
+                    {
+                      run.agents.find(
+                        (a) => a.taskId === t.id && a.status === "running",
+                      )?.activity
+                    }
+                  </p>
+                )}
                 {t.status === "done" &&
                   t.agent !== "editor" &&
                   t.agent !== "scout" && (
@@ -298,6 +327,40 @@ export function Research({
                   <p className="text-xs text-secondary">
                     Google search · Website scrape · Web research
                   </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {!!run?.findings?.length && (
+        <details open={!complete} className="mt-5">
+          <summary className="cursor-pointer text-sm">
+            Live board · newest {run.findings.length} findings
+          </summary>
+          <ul className="mt-3 divide-y divide-black/10">
+            {run.findings.map((f) => (
+              <li key={f.id} className="py-2.5 text-sm">
+                <p className="text-xs text-secondary">
+                  {f.urgent && (
+                    <strong className="mr-1 text-red-700">Urgent ·</strong>
+                  )}
+                  <span title={TOPICS[f.topic]}>{f.topic}</span> · {f.agent} ·{" "}
+                  {f.happenedFrom === f.happenedTo
+                    ? f.happenedFrom
+                    : f.happenedFrom + " to " + f.happenedTo}
+                </p>
+                {f.sources[0] ? (
+                  <a
+                    className="break-words underline decoration-black/20"
+                    href={f.sources[0].url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {f.headline}
+                  </a>
+                ) : (
+                  f.headline
                 )}
               </li>
             ))}

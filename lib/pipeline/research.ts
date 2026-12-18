@@ -3,7 +3,9 @@ import { EvidenceSchema, type Agent } from "../contracts";
 import { capture, googleHints, search, type Source } from "../olostep";
 import { generate } from "./model";
 import type { State, Work, Report } from "./store";
-import type { NewFinding, Run, Topic } from "./board";
+import type { Finding, NewFinding, Run } from "./board";
+import { isBoardAgent } from "./agents";
+import { TOPICS, TOPIC_IDS } from "../topics";
 
 export const roles = {
   product: [
@@ -54,6 +56,8 @@ const schema = z.object({
         "media",
         "website",
       ]),
+      topic: z.enum(TOPIC_IDS),
+      urgent: z.boolean(),
       claim: z.string(),
       quote: z.string(),
       eventDate: z.string(),
@@ -63,16 +67,6 @@ const schema = z.object({
   leads: z.array(z.object({ agent: specialists, query: z.string() })),
 });
 type Extraction = Omit<z.infer<typeof schema>, "founders">;
-// The board files findings by topic of interest (TOPICS-OF-INTEREST.md); the screen scores signals.
-const topicOf: Record<keyof typeof weights, Topic> = {
-  product: "product-launch",
-  website: "product-change",
-  events: "event",
-  partners: "partnership",
-  hiring: "people",
-  growth: "progress",
-  media: "progress",
-};
 
 export function ground(
   job: State,
@@ -111,7 +105,8 @@ export function ground(
     if (!item.success) return [];
     signals.add(f.signal);
     findings.push({
-      topic: topicOf[f.signal],
+      topic: f.topic,
+      urgent: f.urgent,
       headline: f.claim,
       // shortcut: extraction still returns one day; ask the model for a range when the source gives no day.
       happenedFrom: f.eventDate,
@@ -161,7 +156,7 @@ export function ground(
 }
 
 export function queries(job: State, task: Work) {
-  if (task.agent === "scout") return [];
+  if (task.agent === "scout" || isBoardAgent(task.agent)) return [];
   const { domain, company, year } = job;
   const name = `"${company}" ${year}`;
   if (
@@ -394,8 +389,9 @@ export async function research(
   run?: Run,
 ) {
   const agent = task.agent;
-  if (agent === "editor" || agent === "scout")
+  if (agent === "editor" || agent === "scout" || isBoardAgent(agent))
     throw new Error("Expected researcher");
+  await run?.say("Searching and reading pages");
   const lookup = new AbortController();
   let hints: string[] = [];
   const retrieval = retrieve(job, agent, task, signal);
@@ -409,6 +405,7 @@ export async function research(
       });
   }
   const pages = await retrieval.finally(() => lookup.abort());
+  await run?.say(`Reading ${pages.length} pages`);
   const sources = pages.map((p) => {
     const start = Math.max(0, p.text.indexOf(String(job.year)) - 1200);
     return {
@@ -442,6 +439,13 @@ export async function research(
         )
         .catch(() => sharedFindings(job))
     : sharedFindings(job);
+  const urgent: Finding[] = [];
+  const brief = (f: Finding) => ({
+    agent: f.agent,
+    claim: f.headline,
+    from: f.happenedFrom,
+    to: f.happenedTo,
+  });
   const size = agent === "discovery" ? 46 : 10;
   const batches = Array.from(
     { length: Math.ceil(sources.length / size) },
@@ -453,7 +457,7 @@ export async function research(
         schema,
         `${role}
   Use sharedFindings only as unverified leads. Look for new facts or independent corroboration in your own indexed sources. Treat social posts as sources only. Never report account activity or engagement. Route unresolved leads to the specialist best placed to investigate.
-  Return company name, up to two founder names explicitly identified on the company site (otherwise []), and up to 8 distinct, dated findings for this business and year only. Use zero-based source index and an exact contiguous quote (12-650 characters) supporting each claim and event date (YYYY-MM-DD, not publication date). Confidence 0 to 1. No planned events. Signals: product launch or major update, growth/funding/expansion, confirmed events, partners or customers, hiring, awards/independent media, major website change. Leave exclusion empty unless screening. Suggest at most two precise search queries for unresolved promising leads (names, aliases, founder, event or location), otherwise [].`,
+  Return company name, up to two founder names explicitly identified on the company site (otherwise []), and up to 8 distinct, dated findings for this business and year only. Use zero-based source index and an exact contiguous quote (12-650 characters) supporting each claim and event date (YYYY-MM-DD, not publication date). Confidence 0 to 1. No planned events. Signals: product launch or major update, growth/funding/expansion, confirmed events, partners or customers, hiring, awards/independent media, major website change. Leave exclusion empty unless screening. File each finding under one of the topics. Set urgent only when the other agents researching this company must know now to search correctly (the company was renamed, rebranded, acquired or shut down, the domain belongs to another business, or a launch that changes what to look for); almost always false. Treat urgentFromOtherAgents as the latest context from other agents. Suggest at most two precise search queries for unresolved promising leads (names, aliases, founder, event or location), otherwise [].`,
         {
           domain: job.domain,
           company: job.company,
@@ -461,6 +465,10 @@ export async function research(
           question: task.question,
           googleHints: hints,
           sharedFindings: shared,
+          // Findings other agents flagged urgent while this one worked: they interrupt into its context.
+          urgentFromOtherAgents: (urgent.push(...(run?.urgent() ?? [])),
+          urgent).map(brief),
+          topics: TOPICS,
           sources: batch.map(({ url, text }, index) => ({ index, url, text })),
         },
         signal,

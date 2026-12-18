@@ -101,24 +101,25 @@ Gap analysis sends unanswered questions back to the orchestrator while time and 
 
 ## Shared board
 
-Every agent working on a company shares one board: the Postgres tables `wrapped_findings` (one row per finding, from any agent) and `wrapped_agent_runs` (one row per agent run). Schema and API: [`lib/pipeline/board.ts`](lib/pipeline/board.ts). Agents on one company run at the same time, and so do many companies; the board is keyed by domain and year, so all agents on a company see the same board whichever job or process started them.
+Every agent working on a company shares one board: the Postgres tables `wrapped_findings` (one row per finding, from any agent) and `wrapped_agent_runs` (one row per agent run, with what it is doing now). Schema and API: [`lib/pipeline/board.ts`](lib/pipeline/board.ts). Agents on one company run at the same time, and so do many companies; the board is keyed by domain and year, so all agents on a company see the same board whichever job or process started them.
 
 ```ts
 const run = await openRun({ agent, domain, year, jobId, taskId }); // a retried task gets the same run back
-await run.add(findings); // publish now, while the run continues
+await run.say("Reading 12 pages"); // live status on the page
+await run.add(findings); // publish now, while the run continues; set urgent: true to interrupt the others
+run.urgent(); // urgent findings from other agents since the last call: put them in your next model call
 await run.board(); // everything other agents found on this company so far
 await run.news(); // only what this run has not seen yet; call it when useful, or never
-const stop = run.onNews((f) => {}); // or have new findings pushed as they land
 await run.finish("done", { stats });
 ```
 
-How an agent uses the board is up to the agent: keep working, check `news()` between steps, or react to `onNews()`. Today's researchers read `board()` before each extraction (so they see findings from tasks still running) and `add()` each batch as soon as it is grounded.
+**Urgent or just there.** The writing agent decides. A plain finding sits on the board for anyone who looks. An `urgent` one (the company was renamed or acquired, the domain is another business, a launch that changes what to search for) is pushed to every other running agent on the company, and lands in its `urgent()` inbox; the researchers put that inbox into each model call as `urgentFromOtherAgents`. The extraction model sets `urgent` per finding; a coded agent sets it itself.
 
-**Notifications.** A trigger on `wrapped_findings`, `wrapped_agent_runs` and `wrapped_jobs` sends `pg_notify('wrapped_board', {kind, id, domain, year, agent, run, status})` on every insert and update. Each server process holds one `LISTEN` connection and fans events out in memory (`subscribe(domain, year, fn)`). A `resync` event follows every (re)connect, because events sent while disconnected are lost: on `resync`, reread.
+**Adding an agent.** Add an entry to `boardAgents` in [`lib/pipeline/agents.ts`](lib/pipeline/agents.ts): a question for the page and a `run({ job, run, signal })` function. Every job then starts it right after discovery, beside the researchers, with a 4-minute limit; its findings reach the editor like a researcher's. `ads` (Google Search ads from the Ads Transparency Center, no LLM) is the example.
 
-**The page.** `GET /api/wrap/events?id=<job>` streams those events as Server-Sent Events. They carry ids only; the page then refetches `GET /api/wrap`, which now includes live finding counts per task and `latest`, the newest 30 findings on the board. `useResearchRun` in `app/research.tsx` does this, and polls every 15 seconds as a fallback (2.5 seconds while the stream is down).
+**Adding a topic.** Add a line to [`lib/topics.ts`](lib/topics.ts) and to [TOPICS-OF-INTEREST.md](TOPICS-OF-INTEREST.md). The extraction model picks topics from that list and the page labels them; the database takes any topic id, so no migration.
 
-**Topics.** Findings use the topics in [TOPICS-OF-INTEREST.md](TOPICS-OF-INTEREST.md): `people`, `product-launch`, `product-change`, `partnership`, `event`, `progress`. The researchers still score signals for the screen and map them to topics.
+**Live to the page.** A trigger on `wrapped_findings`, `wrapped_agent_runs` and `wrapped_jobs` sends `pg_notify('wrapped_board', {kind, id, domain, year, agent, run, status, urgent})` on every insert and update. Each server process holds one `LISTEN` connection, reads the changed row once, and fans it out in memory (`subscribe(domain, year, fn)`) to agents and to `GET /api/wrap/events?id=<job>`, which streams it to the browser as Server-Sent Events. A `resync` event follows every (re)connect, because events sent while disconnected are lost: on `resync`, reread. `useResearchRun` in `app/research.tsx` applies pushed findings and agent rows directly, refetches `GET /api/wrap` (`findings`, `agents`, tasks) when a job or agent changes state, and polls every 15 seconds as a fallback (2.5 seconds while the stream is down).
 
 **Dates.** `created_at` is when we found it. `happened_from` to `happened_to` is when it happened, and it is a range because sources rarely pin a day. Store the tightest range the source supports and never collapse it to one day; a card or timeline may show one date, the table keeps the range. The publication or crawl date is not the event date: a January post about a December launch is December.
 

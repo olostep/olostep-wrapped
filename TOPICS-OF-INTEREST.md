@@ -1,6 +1,6 @@
 # Topics of interest
 
-What we want to know about a company's year, and where we look for it. Research agents and card writers work from this list. Add a topic or source here when the team agrees on one.
+What we want to know about a company's year, and where we look for it. Research agents and card writers work from this list; agents file findings under the topic ids in [`lib/topics.ts`](lib/topics.ts), so add new topics there too. Add a topic or source here when the team agrees on one.
 
 ## What we want to know
 
@@ -9,6 +9,7 @@ What we want to know about a company's year, and where we look for it. Research 
 - **Feature launches and product changes:** everything that changed in the product: new features, pricing and plan changes, redesigns, rebrands, things they shut down.
 - **Partnerships:** partners, integrations and announced customers.
 - **Events:** conferences, talks, meetups, hackathons and demo days they spoke at, sponsored, exhibited at or hosted.
+- **Advertising:** what the company advertised, where and when.
 - **Anything else that shows progress**, such as funding, press or awards.
 
 ## Where we look

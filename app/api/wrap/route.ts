@@ -1,5 +1,11 @@
 import { distinctPages } from "../../../lib/pipeline/research";
-import { findingCounts, readBoard } from "../../../lib/pipeline/board";
+import {
+  findingCounts,
+  readAgents,
+  readBoard,
+  type AgentState,
+  type Finding,
+} from "../../../lib/pipeline/board";
 import { ensureWorker } from "../../../lib/pipeline/worker";
 import { z } from "zod";
 import { env } from "../../../lib/env";
@@ -52,9 +58,10 @@ export async function GET(request: Request) {
   } = job;
   const evidence = Object.values(reports).flatMap((r) => r.evidence);
   // Live from the board: findings appear while their task still runs.
-  const [live, board] = await Promise.all([
+  const [live, findings, agents] = await Promise.all([
     findingCounts(id.data).catch((): Record<string, number> => ({})),
-    readBoard(domain, year).catch(() => []),
+    readBoard(domain, year, 60).catch((): Finding[] => []),
+    readAgents(id.data).catch((): AgentState[] => []),
   ]);
   const pages = distinctPages(reports);
   const sites = new Set(
@@ -79,17 +86,9 @@ export async function GET(request: Request) {
         findings: Math.max(reports[id]?.evidence.length ?? 0, live[id] ?? 0),
         sources: reports[id]?.sources.length ?? 0,
       })),
-      latest: board
-        .slice(-30)
-        .reverse()
-        .map((f) => ({
-          agent: f.agent,
-          topic: f.topic,
-          headline: f.headline,
-          from: f.happenedFrom,
-          to: f.happenedTo,
-          url: f.sources[0]?.url ?? null,
-        })),
+      // Live board: the page applies pushed rows (GET /api/wrap/events) on top.
+      findings,
+      agents,
       cards: cards.map(({ headline, copy, evidenceIds }) => ({
         headline,
         copy,

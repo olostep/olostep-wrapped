@@ -43,6 +43,8 @@ const finding = {
   eventDate: "2026-05-01",
   confidence: 0.9,
   signal: "product" as const,
+  topic: "product-launch" as const,
+  urgent: false,
 };
 test("ground claims on retrieved pages and count each signal once", () => {
   const { screening, report } = ground(
@@ -83,14 +85,17 @@ test("file each grounded finding on the board by topic, dated as a range", () =>
       leads: [],
       findings: [
         finding,
-        { ...finding, signal: "hiring" },
+        { ...finding, signal: "hiring", topic: "people", urgent: true },
         { ...finding, quote: "invented quote" },
       ],
     },
     0,
   );
   expect(findings).toHaveLength(report.evidence.length);
-  expect(findings.map((f) => f.topic)).toEqual(["product-launch", "people"]);
+  expect(findings.map((f) => [f.topic, f.urgent])).toEqual([
+    ["product-launch", false],
+    ["people", true],
+  ]);
   expect(findings[0]).toMatchObject({
     happenedFrom: "2026-05-01",
     happenedTo: "2026-05-01",
@@ -154,6 +159,7 @@ test("the final sibling dispatches one follow-up round even past a legacy deadli
     "events",
     "media",
     "history",
+    "ads",
   ]);
   expect(sharedFindings(state)[0]).toEqual({
     taskId: "discovery",
@@ -249,6 +255,7 @@ test("targeted companies get coverage outside the initial signals and named foun
     "events",
     "media",
     "history",
+    "ads",
   ]);
   expect(queries(state, work[0]!)).toHaveLength(8);
   expect(

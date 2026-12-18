@@ -5,6 +5,7 @@ import { roles, research, distinctPages } from "./research";
 import { edit } from "./editor";
 import { scout } from "./scout";
 import { openRun } from "./board";
+import { boardAgents, isBoardAgent, toReport } from "./agents";
 import {
   claim,
   finish,
@@ -29,7 +30,8 @@ export function advance(
   onlyHistory = false,
 ): Work[] {
   // Scout runs beside discovery and spends no research slot.
-  if (task.agent !== "scout") job.remainingCredits--;
+  if (task.agent !== "scout" && !isBoardAgent(task.agent))
+    job.remainingCredits--;
   if (result) job.reports[task.id] = result.report;
   if (task.agent === "discovery") {
     if (!result) return stop(job, "Discovery incomplete. Retry the job.", true);
@@ -41,12 +43,23 @@ export function advance(
       return stop(job, result.exclusion || "Screening score below three");
     job.stage = "dispatch";
     const agents = Object.keys(roles) as (keyof typeof roles)[];
-    return agents.map((agent) => ({
-      id: agent,
-      agent,
-      question: roles[agent][1],
-      parentTaskId: null,
-    }));
+    return [
+      ...agents.map((agent) => ({
+        id: agent,
+        agent,
+        question: roles[agent][1],
+        parentTaskId: null,
+      })),
+      // Every agent in agents.ts starts beside the researchers.
+      ...(Object.keys(boardAgents) as (keyof typeof boardAgents)[]).map(
+        (agent) => ({
+          id: agent,
+          agent,
+          question: boardAgents[agent].question,
+          parentTaskId: null,
+        }),
+      ),
+    ];
   }
   if (!last && !onlyHistory) return [];
   if (job.checkCoverage && job.stage === "dispatch") {
@@ -145,7 +158,9 @@ export async function execute(work: Lease) {
           };
           if (
             output.cards.length < 3 &&
-            state.failedTasks?.some((id) => id !== "history")
+            state.failedTasks?.some(
+              (id) => id !== "history" && !isBoardAgent(id),
+            )
           )
             return stop(state, "Research incomplete. Retry the job.", true);
           if (output.cards.length < 3)
@@ -159,6 +174,32 @@ export async function execute(work: Lease) {
           return [];
         }),
       );
+    } else if (isBoardAgent(task.agent)) {
+      const run = await openRun({
+        agent: task.agent,
+        domain: job.domain,
+        year: job.year,
+        jobId: job.id,
+        taskId: task.id,
+      });
+      try {
+        await boardAgents[task.agent].run({ job, run, signal });
+      } catch (error) {
+        await run
+          .finish("failed", {
+            error: error instanceof Error ? error.message.slice(0, 300) : "",
+          })
+          .catch(() => {});
+        throw error;
+      }
+      const report = toReport(task.id, await run.mine());
+      await run
+        .finish("done", { stats: { findings: report.evidence.length } })
+        .catch(() => {});
+      await finish(work, (state, last, onlyHistory) => {
+        state.reports[task.id] = report;
+        return advance(state, task, last, undefined, onlyHistory);
+      });
     } else {
       // Without the board (database hiccup) the agent still works from job state.
       const run = await openRun({

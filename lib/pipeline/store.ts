@@ -6,6 +6,7 @@ import { isDomain, normalizeDomain } from "../domain";
 import { env } from "../env";
 import type { Scout } from "./scout";
 import { setupBoard } from "./board";
+import type { BoardAgentId } from "./agents";
 
 export const input = z.object({
   domain: z
@@ -29,7 +30,7 @@ export const input = z.object({
 
 export type Work = {
   id: string;
-  agent: Agent | "editor" | "scout";
+  agent: Agent | "editor" | "scout" | BoardAgentId;
   question: string;
   parentTaskId: string | null;
   extraPages?: number;
