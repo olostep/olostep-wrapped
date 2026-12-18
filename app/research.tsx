@@ -9,6 +9,11 @@ export type Run = {
   stage: string;
   result: string | null;
   reason?: string;
+  scout: {
+    company: string;
+    summary: string;
+    competitors: { name: string; domain: string; reason: string }[];
+  } | null;
   tasks: {
     id: string;
     agent: string;
@@ -30,6 +35,7 @@ const labels: Record<string, string> = {
   failed: "Research interrupted",
 };
 const order = [
+  "scout",
   "discovery",
   "product",
   "people",
@@ -164,6 +170,31 @@ export function Research({
       {run?.reason && (
         <p className="mt-3 text-sm text-secondary">{run.reason}</p>
       )}
+      {run?.scout && (
+        <div className="mt-4 border-t border-gray-200 pt-4">
+          <p className="text-sm">{run.scout.summary}</p>
+          {run.scout.competitors.length > 0 && (
+            <>
+              <h3 className="mt-3 text-xs font-semibold uppercase tracking-widest text-secondary">
+                Up against
+              </h3>
+              <ul className="mt-1 text-sm">
+                {run.scout.competitors.map((c) => (
+                  <li key={c.name}>
+                    <strong>{c.name}</strong>
+                    {c.domain && (
+                      <span className="text-secondary"> · {c.domain}</span>
+                    )}
+                    <span className="block text-xs text-secondary">
+                      {c.reason}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
       {run?.cards.map((card, i) => (
         <article key={i} className="mt-5 border-t border-gray-200 pt-4">
           <h3 className="font-display text-xl leading-tight text-brand">
@@ -215,9 +246,16 @@ export function Research({
                     {t.question}
                   </p>
                 )}
-                {t.status === "done" && t.agent !== "editor" && (
+                {t.status === "done" &&
+                  t.agent !== "editor" &&
+                  t.agent !== "scout" && (
+                    <p className="text-xs text-secondary">
+                      {t.sources} pages · {t.findings} findings
+                    </p>
+                  )}
+                {t.agent === "scout" && t.status === "running" && (
                   <p className="text-xs text-secondary">
-                    {t.sources} pages · {t.findings} findings
+                    Homepage · Google · Alternatives
                   </p>
                 )}
                 {t.agent === "discovery" && t.status === "running" && (

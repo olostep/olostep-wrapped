@@ -131,6 +131,7 @@ export function ground(
 }
 
 export function queries(job: State, task: Work) {
+  if (task.agent === "scout") return [];
   const { domain, company, year } = job;
   const name = `"${company}" ${year}`;
   if (
@@ -357,7 +358,8 @@ export function sharedFindings(job: State) {
 
 export async function research(job: State, task: Work, signal: AbortSignal) {
   const agent = task.agent;
-  if (agent === "editor") throw new Error("Expected researcher");
+  if (agent === "editor" || agent === "scout")
+    throw new Error("Expected researcher");
   const lookup = new AbortController();
   let hints: string[] = [];
   const retrieval = retrieve(job, agent, task, signal);

@@ -37,7 +37,17 @@ export async function GET(request: Request) {
   await ensureWorker();
   const job = await readJob(id.data);
   if (!job) return new Response(null, { status: 404 });
-  const { domain, company, stage, result, reason, reports, tasks, cards } = job;
+  const {
+    domain,
+    company,
+    stage,
+    result,
+    reason,
+    reports,
+    tasks,
+    cards,
+    scout,
+  } = job;
   const evidence = Object.values(reports).flatMap((r) => r.evidence);
   const pages = distinctPages(reports);
   const sites = new Set(
@@ -52,6 +62,7 @@ export async function GET(request: Request) {
       stage,
       result,
       reason,
+      scout: scout ?? null,
       tasks: tasks.map(({ id, agent, status, parentTaskId, question }) => ({
         id,
         agent,

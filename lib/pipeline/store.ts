@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Agent, Card, Evidence, Job } from "../contracts";
 import { isDomain, normalizeDomain } from "../domain";
 import { env } from "../env";
+import type { Scout } from "./scout";
 
 export const input = z.object({
   domain: z
@@ -27,7 +28,7 @@ export const input = z.object({
 
 export type Work = {
   id: string;
-  agent: Agent | "editor";
+  agent: Agent | "editor" | "scout";
   question: string;
   parentTaskId: string | null;
   extraPages?: number;
@@ -50,6 +51,7 @@ export type State = Job & {
     route: "excluded" | "skip" | "targeted" | "full";
   };
   reason?: string;
+  scout?: Scout;
   failedTasks?: string[];
   reports: Record<string, Report>;
   cards: Card[];
@@ -117,6 +119,12 @@ export async function startJob(raw: unknown, reuseActive = false) {
     }
     await tx`insert into wrapped_jobs(id,state) values(${job.id},${tx.json(job)})`;
     await enqueue(tx, job.id, [
+      {
+        id: "scout",
+        agent: "scout",
+        question: "Homepage, Google and alternatives: find competitors",
+        parentTaskId: null,
+      },
       {
         id: "discovery",
         agent: "discovery",

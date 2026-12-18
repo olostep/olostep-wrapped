@@ -13,6 +13,8 @@ const EnvSchema = z.object({
   OPENROUTER_API_KEY: z.string().default(""),
   PIPELINE_API_TOKEN: z.string().default(""),
   OPENROUTER_MODEL: z.string().default("openai/gpt-4.1-mini"),
+  // The first story stage (scout) needs speed over depth.
+  OPENROUTER_FAST_MODEL: z.string().default("google/gemini-2.5-flash-lite"),
   // Postgres (see AGENTS.md). Required only by the research pipeline.
   DATABASE_URL: z.string().default(""),
   NODE_ENV: z

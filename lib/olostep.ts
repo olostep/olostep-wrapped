@@ -217,14 +217,18 @@ const googleResponse = z.object({
 });
 const organicResults = z.object({
   organic: z.array(
-    z.object({ title: z.string(), snippet: z.string().nullish() }),
+    z.object({
+      title: z.string(),
+      link: z.string().nullish(),
+      snippet: z.string().nullish(),
+    }),
   ),
 });
 
-// Search snippets help identify the business but cannot be cited as evidence.
-export function googleHints(domain: string, signal: AbortSignal) {
-  const query = new URLSearchParams({ q: domain, gl: "us", hl: "en" });
-  return traceTool("olostep.google", { domain }, () =>
+/** First page of Google organic results: untrusted titles, links and snippets. */
+export function google(q: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ q, gl: "us", hl: "en" });
+  return traceTool("olostep.google", { query: q }, () =>
     post(
       "scrapes",
       {
@@ -238,13 +242,22 @@ export function googleHints(domain: string, signal: AbortSignal) {
         const data = googleResponse.parse(raw);
         return organicResults
           .parse(JSON.parse(data.result.json_content))
-          .organic.slice(0, 5)
-          .map(({ title, snippet }) =>
-            [title, snippet].join(" ").slice(0, 250),
-          );
+          .organic.slice(0, 10)
+          .map(({ title, link, snippet }) => ({
+            title,
+            url: link ?? "",
+            snippet: (snippet ?? "").slice(0, 300),
+          }));
       },
     ),
   );
+}
+
+// Search snippets help identify the business but cannot be cited as evidence.
+export async function googleHints(domain: string, signal: AbortSignal) {
+  return (await google(domain, signal))
+    .slice(0, 5)
+    .map(({ title, snippet }) => [title, snippet].join(" ").slice(0, 250));
 }
 
 /** A domain's ads on one Google platform: the first page, up to 100 ads. */

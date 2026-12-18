@@ -3,6 +3,7 @@ import { traceTask, traceStep, flushTracing } from "../tracing";
 import { env } from "../env";
 import { roles, research, distinctPages } from "./research";
 import { edit } from "./editor";
+import { scout } from "./scout";
 import {
   claim,
   finish,
@@ -26,7 +27,8 @@ export function advance(
   result?: Awaited<ReturnType<typeof research>>,
   onlyHistory = false,
 ): Work[] {
-  job.remainingCredits--;
+  // Scout runs beside discovery and spends no research slot.
+  if (task.agent !== "scout") job.remainingCredits--;
   if (result) job.reports[task.id] = result.report;
   if (task.agent === "discovery") {
     if (!result) return stop(job, "Discovery incomplete. Retry the job.", true);
@@ -116,7 +118,19 @@ export async function execute(work: Lease) {
   const signal = AbortSignal.timeout(240000);
   try {
     if (work.attempts > 3) throw new Error("Too many interrupted attempts");
-    if (task.agent === "editor") {
+    if (task.agent === "scout") {
+      const found = await scout(
+        job,
+        AbortSignal.any([signal, AbortSignal.timeout(60000)]),
+      );
+      // If scout finishes last, it still has to move the job on.
+      await finish(work, (state, last, onlyHistory) => {
+        state.scout = found;
+        return state.stage === "resolve"
+          ? []
+          : advance(state, task, last, undefined, onlyHistory);
+      });
+    } else if (task.agent === "editor") {
       const output = await traceStep(job, "verify", () => edit(job, signal));
       await traceStep(job, "write", () =>
         finish(work, (state) => {

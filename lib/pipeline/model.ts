@@ -31,6 +31,7 @@ export function generate<T>(
   data: unknown,
   signal: AbortSignal,
   role = "llm",
+  model = env.OPENROUTER_MODEL,
 ) {
   const messages = [
     {
@@ -39,48 +40,44 @@ export function generate<T>(
     },
     { role: "user", content: JSON.stringify(data) },
   ];
-  return traceGeneration(
-    role,
-    { model: env.OPENROUTER_MODEL, input: messages },
-    async () => {
-      const seen: { output?: string; usage?: z.infer<typeof reported> } = {};
-      const result = await post(
-        "chat/completions",
-        {
-          model: env.OPENROUTER_MODEL,
-          temperature: 0.1,
-          max_tokens: 2200,
-          provider: { require_parameters: true },
-          messages,
-          response_format: {
-            type: "json_schema",
-            json_schema: {
-              name: "report",
-              strict: true,
-              schema: z.toJSONSchema(schema),
-            },
+  return traceGeneration(role, { model, input: messages }, async () => {
+    const seen: { output?: string; usage?: z.infer<typeof reported> } = {};
+    const result = await post(
+      "chat/completions",
+      {
+        model,
+        temperature: 0.1,
+        max_tokens: 2200,
+        provider: { require_parameters: true },
+        messages,
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "report",
+            strict: true,
+            schema: z.toJSONSchema(schema),
           },
         },
-        signal,
-        (raw) => {
-          seen.usage = reported.safeParse(raw).data;
-          const result = response.parse(raw);
-          seen.output = result.choices[0]?.message.content;
-          const value = schema.parse(JSON.parse(seen.output ?? ""));
-          return { value, tokens: result.usage?.total_tokens ?? 0 };
-        },
-      );
-      const usage = seen.usage?.usage;
-      return {
-        result,
-        output: seen.output,
-        usage: {
-          promptTokens: usage?.prompt_tokens,
-          completionTokens: usage?.completion_tokens,
-          totalTokens: usage?.total_tokens,
-          cost: usage?.cost,
-        },
-      };
-    },
-  );
+      },
+      signal,
+      (raw) => {
+        seen.usage = reported.safeParse(raw).data;
+        const result = response.parse(raw);
+        seen.output = result.choices[0]?.message.content;
+        const value = schema.parse(JSON.parse(seen.output ?? ""));
+        return { value, tokens: result.usage?.total_tokens ?? 0 };
+      },
+    );
+    const usage = seen.usage?.usage;
+    return {
+      result,
+      output: seen.output,
+      usage: {
+        promptTokens: usage?.prompt_tokens,
+        completionTokens: usage?.completion_tokens,
+        totalTokens: usage?.total_tokens,
+        cost: usage?.cost,
+      },
+    };
+  });
 }
