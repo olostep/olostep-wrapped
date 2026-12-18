@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import Image from "next/image";
 
 import { type DnsResult, isDomain, normalizeDomain } from "../lib/domain";
 
@@ -310,8 +311,16 @@ function Header() {
           <span className="spin-slow absolute inset-0 rounded-[30%] bg-[conic-gradient(from_0deg,var(--lime),var(--violet),var(--pink),var(--orange),var(--lime))]" />
           <span className="relative size-4 rounded-full bg-void" />
         </span>
-        <p className="font-display text-lg font-bold tracking-tight">
-          Olostep <span className="text-mute">Wrapped</span>
+        <p className="flex items-center gap-2 font-display text-lg font-bold tracking-tight">
+          <Image
+            src="/olostep-wordmark-white.svg"
+            alt="Olostep"
+            width={341}
+            height={102}
+            priority
+            className="h-[1.3rem] w-auto translate-y-[0.12rem]"
+          />
+          <span className="text-mute">Wrapped</span>
         </p>
       </div>
       <p className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-[11px] tracking-[0.14em] text-chalk/70 uppercase backdrop-blur">
