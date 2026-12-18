@@ -212,6 +212,29 @@ export function capture(url: string, signal: AbortSignal, screenshot = false) {
   );
 }
 
+const htmlPage = z.object({
+  result: z.object({ html_content: z.string().nullish() }),
+  credits_consumed: z.number().nullish(),
+});
+
+/** Raw HTML of one page, rendered by Olostep: for sites that refuse plain fetches. */
+export function scrapeHtml(url: string, signal: AbortSignal) {
+  return traceTool("olostep.html", { url }, (tool) =>
+    post(
+      "scrapes",
+      { url_to_scrape: url, formats: ["html"] },
+      signal,
+      (raw) => {
+        const data = htmlPage.parse(raw);
+        tool.update({ metadata: { credits: data.credits_consumed ?? 0 } });
+        if (!data.result.html_content?.trim())
+          throw new Error("Page unavailable");
+        return data.result.html_content;
+      },
+    ),
+  );
+}
+
 const googleResponse = z.object({
   result: z.object({ json_content: z.string() }),
 });

@@ -343,13 +343,16 @@ a:focus-visible {
 }
 
 /* ---------- Experiment: Greatest Hits (app/greatest-hits.tsx) ---------- */
-@theme inline {
+/* Not inline: utilities read the variables, so a company's brand can re-skin them. */
+@theme {
   --color-wax: #0d0c0b;
   --color-cream: #f3ead8;
   --color-tomato: #ff4f2e;
   --color-acid: #d7ff3a;
   --color-cobalt: #3a5bff;
   --color-sun: #ffc52e;
+}
+@theme inline {
   --font-poster: var(--font-anton), Impact, sans-serif;
   --font-grotesk: var(--font-schibsted), Arial, sans-serif;
   --font-tape: var(--font-dmmono), ui-monospace, monospace;
@@ -375,7 +378,11 @@ a:focus-visible {
       #0a0a0a 33%,
       transparent 33.5%
     ),
-    repeating-radial-gradient(circle, #141312 0 1px, #1d1c1a 1.5px 3px);
+    repeating-radial-gradient(
+      circle,
+      var(--gh-vinyl) 0 1px,
+      color-mix(in oklab, var(--gh-vinyl) 91%, white) 1.5px 3px
+    );
 }
 .gh-arm {
   transform: rotate(0deg);
@@ -1344,5 +1351,533 @@ a:focus-visible {
   }
   100% {
     transform: scale(0) rotate(90deg);
+  }
+}
+
+/* ---------- Greatest Hits: brand skin, pressing intro, story (app/press-intro.tsx, app/hits-story.tsx) ---------- */
+/* Registered so a new brand's colours melt in instead of snapping. */
+@property --color-wax {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #0d0c0b;
+}
+@property --color-cream {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f3ead8;
+}
+@property --color-acid {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #d7ff3a;
+}
+@property --color-tomato {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ff4f2e;
+}
+@property --color-sun {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffc52e;
+}
+@property --gh-vinyl {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #141312;
+}
+@property --iris {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.gh-skin {
+  transition:
+    --color-wax 0.9s ease,
+    --color-cream 0.9s ease,
+    --color-acid 0.9s ease,
+    --color-tomato 0.9s ease,
+    --color-sun 0.9s ease,
+    --gh-vinyl 0.9s ease;
+}
+
+/* Intro */
+.ghx {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  cursor: pointer;
+  --C: min(68vh, 42vw);
+  -webkit-mask-image: radial-gradient(
+    circle at var(--cx, 50%) var(--cy, 50%),
+    transparent var(--iris),
+    #000 calc(var(--iris) + 1px)
+  );
+  mask-image: radial-gradient(
+    circle at var(--cx, 50%) var(--cy, 50%),
+    transparent var(--iris),
+    #000 calc(var(--iris) + 1px)
+  );
+}
+@media (orientation: portrait) {
+  .ghx {
+    --C: min(76vw, 40vh);
+  }
+}
+.ghx-flood {
+  position: absolute;
+  inset: 0;
+  background: var(--sl);
+  transition: background-color 0.8s;
+}
+.ghx-stage {
+  position: absolute;
+  inset: 0;
+  transform-origin: var(--cx, 50%) var(--cy, 50%);
+}
+.ghx-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--C);
+  height: var(--C);
+  margin: calc(var(--C) / -2) 0 0 calc(var(--C) / -2);
+}
+.ghx-cover {
+  z-index: 3;
+  transition: transform 0.9s cubic-bezier(0.2, 1, 0.2, 1);
+}
+.ghx-disc {
+  z-index: 2;
+  transition: transform 1.1s cubic-bezier(0.2, 1, 0.25, 1);
+}
+.ghx-disc-in {
+  position: absolute;
+  inset: 2%;
+}
+.ghx.s2 .ghx-cover {
+  transform: translateX(calc(var(--C) * -0.38)) rotate(-4deg);
+}
+.ghx.s2 .ghx-disc {
+  transform: translateX(calc(var(--C) * 0.38));
+}
+@media (orientation: portrait) {
+  .ghx.s2 .ghx-cover {
+    transform: translateY(calc(var(--C) * -0.36)) rotate(-4deg);
+  }
+  .ghx.s2 .ghx-disc {
+    transform: translateY(calc(var(--C) * 0.42));
+  }
+}
+.ghx-wall {
+  position: absolute;
+  inset: -4vh -10vw;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 24vh;
+  line-height: 0.86;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: transparent;
+  -webkit-text-stroke: 2px var(--ink);
+}
+.ghx-row {
+  opacity: 0;
+  transform: translateX(var(--from));
+  transition:
+    transform 0.9s cubic-bezier(0.2, 1, 0.2, 1),
+    opacity 0.4s;
+}
+.ghx.s3 .ghx-row {
+  opacity: 0.28;
+  transform: none;
+}
+.ghx-tape {
+  position: absolute;
+  left: -10vw;
+  right: -10vw;
+  bottom: 9vh;
+  z-index: 4;
+  overflow: hidden;
+  padding: 0.12em 0;
+  font-size: clamp(2.2rem, 7.5vh, 5rem);
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--ink);
+  color: var(--sl);
+  transform: rotate(-4deg) scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.45s cubic-bezier(0.2, 1, 0.3, 1);
+}
+.ghx.s4 .ghx-tape {
+  transform: rotate(-4deg) scaleX(1);
+}
+.ghx-sticker {
+  position: absolute;
+  top: -7%;
+  right: -7%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 27%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: var(--color-acid);
+  color: var(--color-wax);
+  text-align: center;
+  text-transform: uppercase;
+  font-size: calc(var(--C) * 0.05);
+  line-height: 0.95;
+  box-shadow: 0 10px 30px -8px rgb(0 0 0 / 0.5);
+  opacity: 0;
+  transform: scale(2.8) rotate(-40deg);
+  transition:
+    transform 0.42s cubic-bezier(0.3, 1.6, 0.5, 1),
+    opacity 0.2s;
+}
+.ghx.s5 .ghx-sticker {
+  opacity: 1;
+  transform: scale(1) rotate(12deg);
+}
+.ghx-arm {
+  position: absolute;
+  top: -6%;
+  right: -10%;
+  z-index: 3;
+  width: 8%;
+  height: 78%;
+  transform-origin: 50% 4%;
+  transform: rotate(-34deg);
+  opacity: 0;
+  transition:
+    transform 0.75s cubic-bezier(0.5, 0, 0.2, 1.3),
+    opacity 0.3s;
+}
+.ghx.s6 .ghx-arm {
+  opacity: 1;
+  transform: rotate(18deg);
+}
+.ghx.s7 .ghx-arm {
+  transform: rotate(19deg) scale(0.985);
+}
+.ghx-arm-base {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 120%;
+  aspect-ratio: 1;
+  translate: -50% -30%;
+  border-radius: 999px;
+  background: #2a2826;
+  border: 4px solid #3a3734;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+}
+.ghx-arm-rod {
+  position: absolute;
+  top: 4%;
+  bottom: 10%;
+  left: 44%;
+  width: 12%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #bdb8ae, #f3ead8, #8f8a80);
+}
+.ghx-arm-head {
+  position: absolute;
+  bottom: 0;
+  left: 10%;
+  width: 80%;
+  height: 13%;
+  border-radius: 3px;
+  background: #2a2826;
+}
+.ghx-shock {
+  position: absolute;
+  inset: 2%;
+  border-radius: 999px;
+  border: 3px solid var(--ink);
+  opacity: 0;
+  pointer-events: none;
+}
+.ghx-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  opacity: 0;
+  transition: opacity 0.5s 0.4s;
+  pointer-events: none;
+}
+.ghx-hud button {
+  pointer-events: auto;
+}
+.ghx.bled .ghx-hud {
+  opacity: 1;
+}
+.ghx.s8 {
+  --iris: 160vmax;
+  transition: --iris 0.95s cubic-bezier(0.75, 0, 0.85, 0.15);
+}
+.ghx.s8 .ghx-stage {
+  transform: scale(7);
+  transition: transform 0.95s cubic-bezier(0.75, 0, 0.85, 0.15);
+}
+.ghx.s8 .ghx-hud {
+  opacity: 0;
+  transition-delay: 0s;
+  transition-duration: 0.25s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ghx-spin {
+    animation: gh-spin 1.7s linear infinite;
+  }
+  .ghx.s7 .ghx-spin {
+    animation-duration: 1.8s;
+  }
+  .ghx.s7 .ghx-shock {
+    animation: ghx-shock 1.1s cubic-bezier(0.1, 0.8, 0.2, 1) both;
+  }
+  .ghx.s7 .ghx-shock-2 {
+    animation-delay: 0.16s;
+  }
+  @keyframes ghx-shock {
+    from {
+      opacity: 0.9;
+      transform: scale(0.5);
+    }
+    to {
+      opacity: 0;
+      transform: scale(2.6);
+    }
+  }
+  .ghx-stage.beat-a {
+    animation: ghx-kick-a 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .ghx-stage.beat-b {
+    animation: ghx-kick-b 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes ghx-kick-a {
+    from {
+      transform: scale(1.03) translate(-0.4vw, 0.3vh);
+    }
+  }
+  @keyframes ghx-kick-b {
+    from {
+      transform: scale(1.03) translate(0.4vw, -0.3vh);
+    }
+  }
+}
+
+/* Story */
+.ghs {
+  --D: min(80vh, 50vw);
+  color: var(--color-cream);
+  user-select: none;
+}
+.ghs[data-layout="flood"] {
+  color: var(--ink);
+  --ox: calc(100% - var(--D) * 0.12);
+  --oy: 50%;
+}
+.ghs[data-layout="night"] {
+  color: var(--color-cream);
+  --ox: calc(100% - var(--D) * 0.02);
+  --oy: calc(100% - var(--D) * 0.08);
+}
+.ghs[data-layout="paper"] {
+  color: var(--color-wax);
+  --ox: calc(100% - var(--D) * 0.4);
+  --oy: 50%;
+}
+.ghs-hud {
+  transition: color 0.6s;
+}
+.ghs-transport-big {
+  color: var(--sl);
+}
+.ghs[data-layout="night"] .ghs-transport-big {
+  color: var(--color-wax);
+}
+.ghs[data-layout="paper"] .ghs-transport-big {
+  color: var(--color-cream);
+}
+.ghs-scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 6.5rem 6vw 6rem;
+  overflow: hidden;
+}
+.ghs-flood {
+  background: var(--sl);
+  color: var(--ink);
+}
+.ghs-night {
+  background: var(--color-wax);
+  color: var(--color-cream);
+}
+.ghs-paper {
+  background: var(--color-cream);
+  color: var(--color-wax);
+}
+.ghs-body {
+  position: relative;
+  z-index: 2;
+  width: min(58vw, 960px);
+  max-height: 100%;
+}
+.ghs-title {
+  margin-top: 0.9rem;
+  font-family: var(--font-anton), Impact, sans-serif;
+  line-height: 0.9;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.ghs-copy {
+  margin-top: 1.4rem;
+  max-width: 36rem;
+  font-size: clamp(1.05rem, 1.5vw, 1.35rem);
+  line-height: 1.45;
+  opacity: 0.85;
+}
+.ghs-number {
+  position: absolute;
+  left: -1.5vw;
+  bottom: -9vh;
+  font-size: 48vh;
+  line-height: 0.8;
+  color: transparent;
+  -webkit-text-stroke: 2px currentColor;
+  opacity: 0.1;
+  pointer-events: none;
+}
+.ghs-paper .ghs-number,
+.ghs-flood .ghs-number {
+  left: auto;
+  right: calc(var(--D) * 0.7);
+  top: -6vh;
+  bottom: auto;
+}
+.ghs-you {
+  color: var(--color-acid);
+}
+.ghs-paper .ghs-you,
+.ghs-flood .ghs-you {
+  color: inherit;
+  background: linear-gradient(90deg, currentColor 0 0) left bottom / 100% 3px
+    no-repeat;
+}
+.ghs-disc {
+  position: absolute;
+  z-index: 1;
+  width: var(--D);
+  aspect-ratio: 1;
+  left: calc(100% - var(--D) * 0.62);
+  top: calc(50% - var(--D) / 2);
+  pointer-events: none;
+  transition:
+    left 1.1s cubic-bezier(0.6, 0, 0.2, 1),
+    top 1.1s cubic-bezier(0.6, 0, 0.2, 1),
+    width 1.1s cubic-bezier(0.6, 0, 0.2, 1);
+}
+.ghs[data-layout="night"] .ghs-disc {
+  left: calc(100% - var(--D) * 0.52);
+  top: calc(100% - var(--D) * 0.58);
+}
+.ghs[data-layout="paper"] .ghs-disc {
+  left: calc(100% - var(--D) * 0.9);
+}
+.ghs-cta {
+  cursor: pointer;
+  border-radius: 999px;
+  background: currentColor;
+  padding: 0.95rem 1.5rem;
+  font-family: var(--font-dmmono), ui-monospace, monospace;
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transition: transform 0.2s;
+}
+.ghs-cta > * {
+  color: inherit;
+}
+.ghs-flood .ghs-cta:not(.ghs-cta-ghost) {
+  color: var(--sl);
+  background: var(--ink);
+}
+.ghs-night .ghs-cta:not(.ghs-cta-ghost) {
+  color: var(--color-wax);
+  background: var(--color-acid);
+}
+.ghs-cta-ghost {
+  background: transparent;
+  border: 1px solid color-mix(in oklab, currentColor 40%, transparent);
+}
+.ghs-cta:hover {
+  transform: translateY(-2px);
+}
+@media (max-width: 700px) {
+  .ghs {
+    --D: 96vw;
+  }
+  .ghs[data-layout] {
+    --ox: 50%;
+    --oy: calc(100% - var(--D) * 0.1);
+  }
+  .ghs[data-layout] .ghs-disc {
+    left: calc(50% - var(--D) / 2);
+    top: calc(100% - var(--D) * 0.52);
+  }
+  .ghs[data-layout="night"] .ghs-disc {
+    left: calc(50% - var(--D) * 0.2);
+  }
+  .ghs-scene {
+    align-items: flex-start;
+    padding: 6.5rem 1.25rem 0;
+  }
+  .ghs-body {
+    width: 100%;
+  }
+}
+.ghs-fill {
+  width: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ghs-enter {
+    animation: ghs-wipe 0.85s cubic-bezier(0.7, 0, 0.2, 1) both;
+  }
+  @keyframes ghs-wipe {
+    from {
+      clip-path: circle(0% at var(--ox) var(--oy));
+    }
+    to {
+      clip-path: circle(150% at var(--ox) var(--oy));
+    }
+  }
+  .ghs-spin {
+    animation: gh-spin 1.8s linear infinite;
+  }
+  .ghs-fill {
+    transform-origin: left;
+    animation: gh-progress linear both;
+  }
+  .ghs-live {
+    animation: ghs-live 1.4s ease-in-out infinite alternate;
+  }
+  @keyframes ghs-live {
+    to {
+      transform: translateX(200%);
+    }
+  }
+  .ghs-panel {
+    animation: ghs-panel 0.35s cubic-bezier(0.2, 1, 0.3, 1) both;
+  }
+  @keyframes ghs-panel {
+    from {
+      transform: translateX(100%);
+    }
   }
 }

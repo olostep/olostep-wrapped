@@ -2,6 +2,8 @@
 
 // Experiment "Greatest Hits": the company's year as a record. The company is the
 // artist, 2026 is the album, and what the research finds comes back as tracks.
+// While they type, the page takes on the company's branding; on play, the sleeve
+// floods the screen (press-intro) and the year plays as a full-screen story (hits-story).
 import {
   type CSSProperties,
   type FormEvent,
@@ -15,7 +17,11 @@ import Image from "next/image";
 
 import { type DnsResult, isDomain, normalizeDomain } from "../lib/domain";
 
-import { type Run, useResearchRun } from "./research";
+import { type BrandTheme, themeStyle, useBrandTheme } from "./brand-theme";
+import HitsStory from "./hits-story";
+import PressIntro from "./press-intro";
+import { soundOn, unlockAudio } from "./press-sound";
+import { Cover, Label, Stencil } from "./record-art";
 
 const anton = Anton({
   weight: "400",
@@ -32,34 +38,11 @@ const mono = DM_Mono({
   variable: "--font-dmmono",
 });
 
-// [sleeve, ink on the sleeve, accent]
-const PALETTES = [
-  ["#ff4f2e", "#f3ead8", "#121110"],
-  ["#d7ff3a", "#121110", "#3a5bff"],
-  ["#3a5bff", "#f3ead8", "#ff7ad9"],
-  ["#ff7ad9", "#121110", "#ffc52e"],
-  ["#ffc52e", "#121110", "#ff4f2e"],
-] as const;
-const PATTERNS = ["sun", "stripes", "dots", "rings"] as const;
-type Pattern = (typeof PATTERNS)[number];
-
-function hash(value: string) {
-  let h = 7;
-  for (const char of value) h = (h * 31 + char.charCodeAt(0)) >>> 0;
-  return h;
-}
-
-function artFor(domain: string) {
-  const h = hash(domain);
-  return {
-    palette: PALETTES[h % PALETTES.length] ?? PALETTES[0],
-    pattern: PATTERNS[(h >>> 3) % PATTERNS.length] ?? "sun",
-  };
-}
-
 function delay(ms: number): CSSProperties {
   return { animationDelay: `${ms}ms` };
 }
+
+type Playing = { domain: string; resume: string; attempt: number };
 
 export default function GreatestHits({
   initialDomain,
@@ -70,16 +53,26 @@ export default function GreatestHits({
 }) {
   const fromUrl = normalizeDomain(initialDomain);
   const [typed, setTyped] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState<string | null>();
-  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState("");
+  // A shared link (?domain=…&job=…) opens straight into the story.
+  const [chosen, setPlaying] = useState<Playing | null>();
+  const playing =
+    chosen === undefined
+      ? isDomain(fromUrl)
+        ? { domain: fromUrl, resume, attempt: 0 }
+        : null
+      : chosen;
+  const [intro, setIntro] = useState<{
+    domain: string;
+    from: DOMRect | null;
+    audio: AudioContext | null;
+  } | null>(null);
+  // The intro's colour has covered the page: swap the landing for the story underneath.
+  const [covered, setCovered] = useState(false);
   const raw = typed ?? (isDomain(fromUrl) ? fromUrl : initialDomain);
-  const reading =
-    submitted === undefined ? (isDomain(fromUrl) ? fromUrl : null) : submitted;
 
   const typedDomain = normalizeDomain(raw);
   const preview = isDomain(typedDomain) ? typedDomain : "";
-  const domain = reading ?? (preview || "yourcompany.com");
   const [dns, setDns] = useState<(DnsResult & { domain: string }) | null>(null);
 
   useEffect(() => {
@@ -92,7 +85,7 @@ export default function GreatestHits({
         .then((res) => res.json() as Promise<DnsResult>)
         .then((result) => setDns({ ...result, domain: preview }))
         .catch(() => undefined);
-    }, 400);
+    }, 350);
     return () => {
       clearTimeout(id);
       controller.abort();
@@ -107,49 +100,142 @@ export default function GreatestHits({
         ? "ok"
         : "fail";
 
+  // Brand the page as soon as the domain is live; the record keeps its brand while playing.
+  const brandDomain =
+    playing?.domain ?? intro?.domain ?? (dnsState === "ok" ? preview : null);
+  const { theme, ready } = useBrandTheme(brandDomain);
+  const domain = playing?.domain ?? (preview || "yourcompany.com");
+  const story = playing && (!intro || covered);
+
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     const next = normalizeDomain(raw);
     if (!isDomain(next)) {
       setError("That needs to be a domain, like yourcompany.com");
-      setSubmitted(null);
       return;
     }
     setError("");
     setTyped(next);
-    setSubmitted(next);
-    setAttempt((n) => n + 1);
-    // Let the needle drop, then show the session.
-    setTimeout(() => {
-      document
-        .getElementById("session")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 1100);
+    history.replaceState(null, "", "/?exp=hits");
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setPlaying({
+      domain: next,
+      resume: "",
+      attempt: (playing?.attempt ?? 0) + 1,
+    });
+    setCovered(false);
+    if (calm) return;
+    setIntro({
+      domain: next,
+      from:
+        document.getElementById("gh-sleeve")?.getBoundingClientRect() ?? null,
+      audio: soundOn() ? unlockAudio() : null,
+    });
+  }
+
+  function exit() {
+    history.replaceState(null, "", "/?exp=hits");
+    setPlaying(null);
+    setIntro(null);
+    setCovered(false);
+    window.scrollTo({ top: 0 });
   }
 
   const hint = error
     ? { text: error, tone: "text-tomato" }
-    : reading
-      ? { text: `Recording ${reading}. Session below ↓`, tone: "text-acid" }
-      : dnsState === "checking"
-        ? { text: `Looking up ${preview}…`, tone: "text-cream/50" }
-        : dnsState === "ok"
-          ? { text: `${preview} is live. Press play.`, tone: "text-acid" }
-          : dnsState === "fail"
-            ? { text: `Can't find ${preview}. Typo?`, tone: "text-tomato" }
-            : {
-                text: "Free. No sign-up. Just the public record.",
-                tone: "text-cream/50",
-              };
+    : dnsState === "checking"
+      ? { text: `Looking up ${preview}…`, tone: "text-cream/50" }
+      : dnsState === "ok"
+        ? theme?.brand.domain === preview
+          ? {
+              text: `${theme.brand.name}, on ${theme.vinylName.toLowerCase()} vinyl. Press play.`,
+              tone: "text-acid",
+            }
+          : {
+              text: `${preview} is live. Pulling its colours…`,
+              tone: "text-acid",
+            }
+        : dnsState === "fail"
+          ? { text: `Can't find ${preview}. Typo?`, tone: "text-tomato" }
+          : {
+              text: "Free. No sign-up. Just the public record.",
+              tone: "text-cream/50",
+            };
+  const shownTheme =
+    theme && theme.brand.domain === (playing?.domain ?? preview) ? theme : null;
 
   return (
     <div
-      className={`${anton.variable} ${grotesk.variable} ${mono.variable} gh-grain relative min-h-dvh overflow-x-clip bg-wax font-grotesk text-cream selection:bg-acid selection:text-wax`}
+      className={`${anton.variable} ${grotesk.variable} ${mono.variable} gh-skin gh-grain relative min-h-dvh overflow-x-clip bg-wax font-grotesk text-cream selection:bg-acid selection:text-wax`}
+      style={themeStyle(shownTheme)}
     >
+      {story ? (
+        <HitsStory
+          key={playing.domain + playing.attempt}
+          domain={playing.domain}
+          resume={playing.resume}
+          theme={shownTheme}
+          onExit={exit}
+        />
+      ) : (
+        <Landing
+          raw={raw}
+          error={error}
+          hint={hint}
+          dnsState={dnsState}
+          domain={domain}
+          theme={shownTheme}
+          onSubmit={onSubmit}
+          onType={(value) => {
+            setTyped(value);
+            if (error) setError("");
+          }}
+        />
+      )}
+      {intro && (
+        <PressIntro
+          domain={intro.domain}
+          theme={shownTheme}
+          ready={ready}
+          from={intro.from}
+          audio={intro.audio}
+          onCovered={() => {
+            setCovered(true);
+            window.scrollTo({ top: 0 });
+          }}
+          onDone={() => setIntro(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function Landing({
+  raw,
+  error,
+  hint,
+  dnsState,
+  domain,
+  theme,
+  onSubmit,
+  onType,
+}: {
+  raw: string;
+  error: string;
+  hint: { text: string; tone: string };
+  dnsState: string;
+  domain: string;
+  theme: BrandTheme | null;
+  onSubmit: (event: FormEvent) => void;
+  onType: (value: string) => void;
+}) {
+  const name = theme?.brand.name;
+  return (
+    <>
       <header className="relative z-30">
         <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between px-5 sm:px-8">
-          <div className="flex items-center gap-3">
-            <a href="https://www.olostep.com">
+          <div className="flex min-w-0 items-center gap-3">
+            <a href="https://www.olostep.com" className="shrink-0">
               <Image
                 src="/olostep-wordmark-white.svg"
                 alt="Olostep"
@@ -158,13 +244,34 @@ export default function GreatestHits({
                 className="w-22 sm:w-25"
               />
             </a>
-            <span className="border-l border-cream/25 pl-3 font-tape text-xs tracking-[0.18em] text-cream/70 uppercase">
+            <span className="shrink-0 border-l border-cream/25 pl-3 font-tape text-xs tracking-[0.18em] text-cream/70 uppercase">
               Greatest Hits
             </span>
+            {theme && (
+              <span
+                key={theme.brand.domain}
+                className="gh-fade flex min-w-0 items-center gap-3 font-tape text-xs text-cream/50"
+              >
+                ×
+                {theme.logo ? (
+                  <Stencil
+                    src={theme.logo}
+                    color="var(--color-cream)"
+                    stencil={theme.stencil}
+                    position="left center"
+                    className="h-5 w-24 max-sm:hidden"
+                  />
+                ) : (
+                  <span className="truncate tracking-[0.18em] text-cream uppercase">
+                    {theme.brand.name}
+                  </span>
+                )}
+              </span>
+            )}
           </div>
           <a
             href="#liner-notes"
-            className="rounded-full border border-cream/20 px-3.5 py-1.5 font-tape text-xs tracking-[0.12em] text-cream/80 uppercase transition-colors hover:border-acid hover:text-acid"
+            className="shrink-0 rounded-full border border-cream/20 px-3.5 py-1.5 font-tape text-xs tracking-[0.12em] text-cream/80 uppercase transition-colors hover:border-acid hover:text-acid"
           >
             Liner notes
           </a>
@@ -182,7 +289,13 @@ export default function GreatestHits({
               Olostep Records presents
             </p>
             <h1 className="mt-5 font-poster text-[clamp(3.4rem,6.6vw,6.4rem)] leading-[0.86] tracking-[-0.01em] uppercase">
-              <Line delayMs={80}>Your startup&apos;s</Line>
+              <Line key={name ?? "you"} delayMs={80}>
+                {name ? (
+                  <span className="break-words">{name}&apos;s</span>
+                ) : (
+                  <>Your startup&apos;s</>
+                )}
+              </Line>
               <Line delayMs={200}>
                 <span className="text-acid">Greatest hits</span>
               </Line>
@@ -223,28 +336,31 @@ export default function GreatestHits({
                     placeholder="yourcompany.com"
                     aria-describedby="gh-hint"
                     aria-invalid={!!error}
-                    onChange={(event) => {
-                      setTyped(event.target.value);
-                      if (error) setError("");
-                      if (reading) {
-                        history.replaceState(null, "", "/?exp=hits");
-                        setSubmitted(null);
-                      }
-                    }}
+                    onChange={(event) => onType(event.target.value)}
                     className="min-w-0 flex-1 bg-transparent pt-6 pb-3 font-poster text-2xl tracking-wide outline-none placeholder:text-wax/25 sm:text-3xl"
                   />
-                  <span
-                    aria-hidden
-                    className={`size-2.5 shrink-0 rounded-full ${
-                      dnsState === "ok"
-                        ? "bg-emerald-600"
-                        : dnsState === "fail"
-                          ? "bg-tomato"
-                          : dnsState === "checking"
-                            ? "bg-wax/30 gh-blink"
-                            : "bg-transparent"
-                    }`}
-                  />
+                  {theme?.icon ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- remote brand icon
+                    <img
+                      key={theme.brand.domain}
+                      src={theme.icon}
+                      alt=""
+                      className="gh-fade size-8 shrink-0 rounded-lg object-cover"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden
+                      className={`size-2.5 shrink-0 rounded-full ${
+                        dnsState === "ok"
+                          ? "bg-emerald-600"
+                          : dnsState === "fail"
+                            ? "bg-tomato"
+                            : dnsState === "checking"
+                              ? "bg-wax/30 gh-blink"
+                              : "bg-transparent"
+                      }`}
+                    />
+                  )}
                 </div>
                 <button
                   type="submit"
@@ -269,27 +385,17 @@ export default function GreatestHits({
               >
                 {hint.text}
               </p>
+              {theme && <Pressing theme={theme} />}
             </form>
           </div>
 
-          <Turntable domain={domain} playing={Boolean(reading)} />
+          <Turntable domain={domain} theme={theme} />
         </section>
 
-        <Strip domain={domain} />
+        <Strip domain={theme?.brand.name ?? domain} />
 
-        <section
-          id="session"
-          className="mx-auto max-w-[1240px] scroll-mt-6 px-5 py-20 sm:px-8"
-        >
-          {reading ? (
-            <LiveSession
-              key={reading + attempt}
-              domain={reading}
-              resume={submitted === undefined ? resume : ""}
-            />
-          ) : (
-            <SampleTracklist domain={domain} />
-          )}
+        <section className="mx-auto max-w-[1240px] px-5 py-20 sm:px-8">
+          <SampleTracklist domain={theme?.brand.name ?? domain} />
         </section>
 
         <LinerNotes />
@@ -307,6 +413,36 @@ export default function GreatestHits({
           <p>Recorded live on the public internet · © 2026 Olostep</p>
         </div>
       </footer>
+    </>
+  );
+}
+
+/** What we pulled from their site, as a pressing spec: the vinyl, key, tempo, colours. */
+function Pressing({ theme }: { theme: BrandTheme }) {
+  const swatches = theme.mono
+    ? [theme.sleeve, theme.ink, theme.accent]
+    : [theme.sleeve, theme.accent, theme.acid, theme.tomato];
+  return (
+    <div
+      key={theme.brand.domain}
+      className="gh-fade mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-cream/10 pt-4 font-tape text-[11px] tracking-[0.14em] text-cream/60 uppercase"
+    >
+      <span className="flex -space-x-1.5">
+        {swatches.map((c, i) => (
+          <span
+            key={i}
+            className="size-5 rounded-full border-2 border-wax"
+            style={{
+              background: `radial-gradient(circle, #0d0c0b 0 12%, ${c} 13%)`,
+            }}
+          />
+        ))}
+      </span>
+      <span>{theme.vinylName} vinyl</span>
+      <span className="text-cream/30">/</span>
+      <span>Key of {theme.key}</span>
+      <span className="text-cream/30">/</span>
+      <span>{theme.bpm} bpm</span>
     </div>
   );
 }
@@ -341,9 +477,14 @@ function angleAt(el: HTMLElement, x: number, y: number) {
   );
 }
 
-function Turntable({ domain, playing }: { domain: string; playing: boolean }) {
-  const { palette, pattern } = artFor(domain);
-  const [sleeve, , accent] = palette;
+function Turntable({
+  domain,
+  theme,
+}: {
+  domain: string;
+  theme: BrandTheme | null;
+}) {
+  const playing = false;
   // Drag the record to scratch it: it follows the pointer around its center.
   const [scratch, setScratch] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -403,13 +544,7 @@ function Turntable({ domain, playing }: { domain: string; playing: boolean }) {
               className="gh-record relative size-full rounded-full shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)]"
               style={{ animationPlayState: dragging ? "paused" : undefined }}
             >
-              <div
-                className="absolute inset-[33%] rounded-full"
-                style={{ background: accent === "#121110" ? sleeve : accent }}
-              >
-                <LabelText domain={domain} />
-                <span className="absolute inset-[44%] rounded-full bg-wax" />
-              </div>
+              <Label domain={domain} theme={theme} id="gh-label-path" />
             </div>
           </div>
           {/* The shine stays put while the record turns. */}
@@ -417,8 +552,16 @@ function Turntable({ domain, playing }: { domain: string; playing: boolean }) {
         </div>
 
         {/* Sleeve */}
-        <div className="gh-sleeve-in absolute top-0 left-0 z-20 aspect-square h-full">
-          <Cover domain={domain} palette={palette} pattern={pattern} />
+        <div
+          key={theme?.brand.domain ?? "plain"}
+          id="gh-sleeve"
+          className="gh-sleeve-in absolute top-0 left-0 z-20 aspect-square h-full"
+        >
+          <Cover
+            domain={domain}
+            theme={theme}
+            className="shadow-[0_40px_80px_-30px_rgba(0,0,0,0.95),inset_0_0_0_1px_rgba(255,255,255,0.08)]"
+          />
           <span
             className="gh-wobble absolute -top-4 -right-4 z-10 grid size-20 place-items-center rounded-full bg-acid text-center font-poster text-sm leading-[0.95] text-wax uppercase shadow-lg sm:size-24 sm:text-base"
             style={{ "--r": "12deg" } as CSSProperties}
@@ -460,187 +603,6 @@ function Turntable({ domain, playing }: { domain: string; playing: boolean }) {
       </p>
     </div>
   );
-}
-
-function LabelText({ domain }: { domain: string }) {
-  const text = `${domain.toUpperCase()} • GREATEST HITS • 2026 • SIDE A • 33⅓ RPM • `;
-  return (
-    <svg
-      viewBox="0 0 100 100"
-      className="absolute inset-0 size-full"
-      aria-hidden
-    >
-      <defs>
-        <path
-          id="gh-label-path"
-          d="M50 50 m-38 0 a38 38 0 1 1 76 0 a38 38 0 1 1 -76 0"
-        />
-      </defs>
-      <text
-        fontSize="8.5"
-        letterSpacing="1"
-        fill="#121110"
-        style={{ fontFamily: "var(--font-dmmono)" }}
-      >
-        <textPath
-          href="#gh-label-path"
-          textLength="236"
-          lengthAdjust="spacingAndGlyphs"
-        >
-          {text}
-        </textPath>
-      </text>
-    </svg>
-  );
-}
-
-function Cover({
-  domain,
-  palette,
-  pattern,
-}: {
-  domain: string;
-  palette: readonly [string, string, string];
-  pattern: Pattern;
-}) {
-  const [bg, ink, accent] = palette;
-  return (
-    <div
-      className="relative size-full overflow-hidden rounded-[6px] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.95),inset_0_0_0_1px_rgba(255,255,255,0.08)] [container-type:inline-size]"
-      style={{ background: bg, color: ink }}
-    >
-      <svg
-        viewBox="0 0 100 100"
-        className="absolute inset-x-0 top-0 h-[74%] w-full"
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden
-      >
-        <Art pattern={pattern} ink={ink} accent={accent} />
-      </svg>
-      <div className="absolute inset-x-[6%] top-[5%] flex items-start justify-between font-tape text-[3.4cqw] tracking-[0.18em] uppercase">
-        <span className="rounded-sm px-1" style={{ background: bg }}>
-          Greatest Hits
-        </span>
-        <span className="rounded-sm px-1" style={{ background: bg }}>
-          Vol. 2026
-        </span>
-      </div>
-      <div
-        className="absolute right-[6%] bottom-[29%] border-[0.5cqw] px-[1.2cqw] py-[0.6cqw] font-tape text-[2.4cqw] leading-tight tracking-[0.08em] uppercase"
-        style={{ background: ink, color: bg, borderColor: ink }}
-      >
-        Founder advisory
-        <br />
-        Explicit growth
-      </div>
-      {/* Title band */}
-      <div
-        className="absolute inset-x-0 bottom-0 flex h-[26%] items-center px-[6%]"
-        style={{ background: ink, color: bg }}
-      >
-        <p
-          className="min-w-0 truncate font-poster leading-none"
-          style={{
-            fontSize:
-              domain.length > 22
-                ? "7cqw"
-                : domain.length > 15
-                  ? "9.5cqw"
-                  : domain.length > 10
-                    ? "11.5cqw"
-                    : "15cqw",
-          }}
-        >
-          {domain}
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function Art({
-  pattern,
-  ink,
-  accent,
-}: {
-  pattern: Pattern;
-  ink: string;
-  accent: string;
-}) {
-  switch (pattern) {
-    case "sun":
-      return (
-        <g className="gh-bob">
-          {[46, 38, 30, 22, 14, 7].map((r, i) => (
-            <circle
-              key={r}
-              cx="62"
-              cy="56"
-              r={r}
-              fill={i % 2 ? accent : ink}
-              opacity={i % 2 ? 1 : 0.9}
-            />
-          ))}
-        </g>
-      );
-    case "stripes":
-      return (
-        <g transform="rotate(-28 50 50)">
-          <g className="gh-stripes">
-            {Array.from({ length: 14 }, (_, i) => (
-              <rect
-                key={i}
-                x="-60"
-                y={-40 + i * 14}
-                width="220"
-                height="6"
-                fill={i % 3 === 0 ? accent : ink}
-              />
-            ))}
-          </g>
-        </g>
-      );
-    case "dots":
-      return (
-        <g>
-          {Array.from({ length: 36 }, (_, i) => {
-            const x = 18 + (i % 6) * 13;
-            const y = 24 + Math.floor(i / 6) * 10;
-            return (
-              <circle
-                key={i}
-                cx={x}
-                cy={y}
-                r={1.5 + ((i * 7) % 5) * 0.9}
-                fill={i % 5 === 0 ? accent : ink}
-                className="gh-pulse"
-                style={{
-                  animationDelay: `${(i % 6) * 120 + Math.floor(i / 6) * 90}ms`,
-                }}
-              />
-            );
-          })}
-        </g>
-      );
-    case "rings":
-      return (
-        <g>
-          {[40, 32, 24, 16, 8].map((r, i) => (
-            <circle
-              key={r}
-              cx="58"
-              cy="48"
-              r={r}
-              fill="none"
-              stroke={i % 2 ? accent : ink}
-              strokeWidth="4.5"
-              strokeDasharray={i % 2 ? "6 4" : "40 8"}
-              className={i % 2 ? "gh-spin-svg" : "gh-spin-svg-rev"}
-            />
-          ))}
-        </g>
-      );
-  }
 }
 
 /* ---------- Strip ---------- */
@@ -813,207 +775,6 @@ function SectionHead({
         </h2>
       </div>
       <p className="max-w-sm text-cream/60">{note}</p>
-    </div>
-  );
-}
-
-/* ---------- Live research, as a recording session ---------- */
-
-const STAGES: Record<string, string> = {
-  queued: "Warming up the studio",
-  resolve: "Finding the band",
-  dispatch: "Recording sessions",
-  "review-gaps": "Overdubs",
-  verify: "Mixing",
-  write: "Mastering",
-  done: "Out now",
-  failed: "Session cancelled",
-};
-
-function trackTime(text: string) {
-  const h = hash(text);
-  return `${2 + (h % 3)}:${String((h >>> 4) % 60).padStart(2, "0")}`;
-}
-
-function LiveSession({ domain, resume }: { domain: string; resume: string }) {
-  const { run, error, retry } = useResearchRun(domain, resume, { exp: "hits" });
-  const tasks = run?.tasks ?? [];
-  const finished = tasks.filter(
-    (t) => t.status === "done" || t.status === "failed",
-  ).length;
-  const findings = tasks.reduce((sum, t) => sum + t.findings, 0);
-  const complete = run?.result === "complete";
-  const title = error
-    ? "Studio's down"
-    : complete
-      ? `${run.company} — 2026`
-      : run?.result === "insufficient-evidence"
-        ? "Not enough tape"
-        : (STAGES[run?.stage ?? "queued"] ?? "Recording");
-
-  return (
-    <div>
-      <div className="flex flex-wrap items-end justify-between gap-6">
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 font-tape text-xs tracking-[0.22em] text-cream/60 uppercase">
-            {complete ? (
-              <span className="rounded-sm bg-acid px-1.5 py-0.5 text-wax">
-                Out now
-              </span>
-            ) : (
-              <>
-                <span className="size-2 rounded-full bg-tomato gh-blink" />
-                Live session · {run?.domain ?? domain}
-              </>
-            )}
-          </p>
-          <h2
-            aria-live="polite"
-            className="mt-3 font-poster text-[clamp(2.6rem,7vw,5.4rem)] leading-[0.9] break-words uppercase"
-          >
-            {title}
-            {!complete && !error && run?.result == null && (
-              <span className="gh-dots" aria-hidden />
-            )}
-          </h2>
-        </div>
-        {run && (
-          <dl className="flex gap-6 font-tape text-xs tracking-[0.14em] text-cream/60 uppercase">
-            <Meta label="Sessions" value={`${finished}/${tasks.length}`} />
-            <Meta label="Findings" value={String(findings)} />
-            <Meta label="Pages" value={String(run.pages)} />
-            <Meta label="Sites" value={String(run.sites)} />
-          </dl>
-        )}
-      </div>
-
-      {error && (
-        <div className="mt-6 flex items-center gap-4">
-          <p className="text-tomato">{error}</p>
-          <button
-            type="button"
-            onClick={retry}
-            className="cursor-pointer rounded-full bg-cream px-4 py-2 font-tape text-xs tracking-[0.14em] text-wax uppercase hover:bg-acid"
-          >
-            Take two
-          </button>
-        </div>
-      )}
-      {run?.reason && (
-        <p className="mt-4 max-w-2xl text-cream/60">{run.reason}</p>
-      )}
-
-      <Desk tasks={tasks} loading={!run && !error} />
-
-      {run && run.cards.length > 0 && (
-        <ol className="mt-14">
-          {run.cards.map((card, i) => (
-            <li
-              key={i}
-              className="gh-fade grid grid-cols-[2.5rem_1fr] gap-x-4 border-t border-cream/12 py-6 sm:grid-cols-[3.5rem_1fr_auto]"
-              style={delay(i * 90)}
-            >
-              <span className="font-tape text-sm text-acid">
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              <div className="min-w-0">
-                <h3 className="font-poster text-2xl leading-none tracking-wide uppercase sm:text-3xl">
-                  {card.headline}
-                </h3>
-                <p className="mt-2 max-w-2xl text-cream/75">{card.copy}</p>
-                <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
-                  {card.sources.map((url, k) => (
-                    <a
-                      key={k}
-                      href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-tape text-xs break-all text-cream/50 underline-offset-4 hover:text-acid hover:underline"
-                    >
-                      {hostname(url)} ↗
-                    </a>
-                  ))}
-                </p>
-              </div>
-              <span className="hidden font-tape text-sm text-cream/50 sm:block">
-                {trackTime(card.headline)}
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
-  );
-}
-
-function hostname(url: string) {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return url;
-  }
-}
-
-function Meta({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd className="mt-1 font-poster text-3xl tracking-normal text-cream">
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-// One channel strip per research task, like a mixing desk.
-function Desk({ tasks, loading }: { tasks: Run["tasks"]; loading: boolean }) {
-  const strips = loading
-    ? Array.from({ length: 6 }, (_, i) => ({
-        id: `wait-${i}`,
-        agent: "…",
-        status: "queued",
-        findings: 0,
-        question: null,
-      }))
-    : tasks;
-  if (strips.length === 0) return null;
-  return (
-    <div className="mt-10 overflow-x-auto pb-3">
-      <div className="flex min-w-max gap-2.5 rounded-3xl border border-cream/10 bg-[#171513] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-        {strips.map((t, i) => {
-          const running = t.status === "running";
-          const done = t.status === "done";
-          const failed = t.status === "failed";
-          const level = done ? Math.min(100, 22 + t.findings * 7) : 6;
-          return (
-            <div
-              key={t.id}
-              title={t.question ?? undefined}
-              className="gh-fade flex w-[4.4rem] flex-col items-center gap-2 rounded-2xl bg-wax/70 p-2.5"
-              style={delay(i * 50)}
-            >
-              <span
-                className={`size-2 rounded-full ${failed ? "bg-tomato" : done ? "bg-acid" : running ? "bg-sun gh-blink" : "bg-cream/15"}`}
-              />
-              <div className="relative h-32 w-3 overflow-hidden rounded-full bg-black">
-                <span
-                  className={`absolute inset-x-0 bottom-0 rounded-full bg-gradient-to-t from-acid via-sun to-tomato transition-[height] duration-700 ${running ? "gh-meter" : ""}`}
-                  style={{
-                    height: running ? undefined : `${level}%`,
-                    animationDelay: `${i * -230}ms`,
-                  }}
-                />
-              </div>
-              <span className="w-full truncate text-center font-tape text-[10px] tracking-[0.08em] text-cream/70 uppercase">
-                {t.agent}
-              </span>
-              <span className="font-tape text-[10px] text-cream/40">
-                {done ? `${t.findings}` : running ? "rec" : failed ? "x" : "—"}
-              </span>
-            </div>
-          );
-        })}
-      </div>
     </div>
   );
 }
