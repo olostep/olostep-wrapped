@@ -18,7 +18,7 @@ The dark Experiments bar at the very top switches concepts and shows the live co
 
 **Holo Pack** (`app/holo-pack.tsx`) treats the year as a collectible card set. The company gets a holographic card: its foil and tilt follow the cursor, its art is generated from the domain, and a click flips it. Submitting rips a booster pack open. Each research task is a face-down card that flips when the task finishes, and its rarity comes from its number of findings. The research cards come out as rare pulls. It uses the same `useResearchRun` hook, and its styles are the `hp-` block in `app/globals.css`.
 
-**Splash Lab** (`app/splash-lab.tsx`) lines up ten candidates for the full-screen moment after "Wrap my year". Click one to play it over the page; each runs about 3 s, then hands back. Its styles are the `sl-` block in `app/globals.css`. Wrapped itself plays the goo splash (`app/goo-splash.tsx`, the `goo-` CSS block) on submit: about 4.4 s of blue goo from the button, then a blank canvas with only "Back", which returns to the page while the research keeps running.
+**Splash Lab** (`app/splash-lab.tsx`, one file per animation in `app/splashes/`) lines up candidates for the full-screen moment after "Wrap my year", built with GSAP (SplitText, MorphSVG, Flip) and WebGL shaders through `ogl`. Click one to play it over the page; each runs 3 to 5 s, then hands back. With reduced motion on, every one plays the same calm fade instead. Wrapped itself plays the goo splash (`app/goo-splash.tsx`, the `goo-` CSS block) on submit: about 4.4 s of blue goo from the button, then a blank canvas with only "Back", which returns to the page while the research keeps running.
 
 ## What it pulls
 
