@@ -244,6 +244,7 @@ function Landing({
   onSample: () => void;
 }) {
   const example = tracksFor(sampleRun.company, sampleOpening, sampleRun);
+  const name = theme?.brand.name || "{Your company}";
   return (
     <>
       <Header label="Wrapped" />
@@ -251,9 +252,18 @@ function Landing({
         <div className="page-width hero gh-hero">
           <section className="min-w-0">
             <h1 className="hero-title font-display">
-              Your startup’s
-              <br />
-              <span className="text-brand">greatest hits.</span>
+              <span
+                key={name}
+                className={`block wrap-anywhere ${theme ? "gh-fade" : ""}`}
+                style={
+                  name.length > 14
+                    ? { fontSize: name.length > 22 ? "0.58em" : "0.75em" }
+                    : undefined
+                }
+              >
+                {name}
+              </span>
+              <span className="text-brand">wrapped,</span> 2026
             </h1>
             <p className="mt-6 max-w-[24em] text-lg leading-[1.5] text-secondary sm:text-xl">
               Enter your domain to turn your launches, setbacks and comebacks
@@ -263,39 +273,26 @@ function Landing({
               <label htmlFor="gh-domain" className="sr-only">
                 Company domain
               </label>
-              <div className="domain-box" data-dns={dnsState}>
-                {theme?.icon ? (
-                  <Stencil
-                    color="currentColor"
-                    src={theme.icon}
-                    stencil={false}
-                    className="size-5 shrink-0 rounded-sm"
-                  />
-                ) : (
+              <div className="flex gap-3">
+                <div className="domain-box min-w-0 flex-1" data-dns={dnsState}>
                   <Globe className="size-5 shrink-0 text-mute" />
-                )}
-                <input
-                  id="gh-domain"
-                  name="domain"
-                  value={raw}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  autoComplete="off"
-                  inputMode="url"
-                  spellCheck={false}
-                  placeholder="yourcompany.com"
-                  aria-describedby="gh-hint"
-                  aria-invalid={!!hint}
-                  onChange={(e) => onType(e.target.value)}
-                  className="min-w-0 flex-1 py-3 outline-none placeholder:text-[#838891] sm:text-lg"
-                />
-                <button
-                  type="submit"
-                  disabled={!!busy}
-                  className="primary-button disabled:cursor-wait disabled:opacity-60"
-                >
-                  <PlayIcon /> Play my year
-                </button>
+                  <input
+                    id="gh-domain"
+                    name="domain"
+                    value={raw}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    autoComplete="off"
+                    inputMode="url"
+                    spellCheck={false}
+                    placeholder="yourcompany.com"
+                    aria-describedby="gh-hint"
+                    aria-invalid={!!hint}
+                    onChange={(e) => onType(e.target.value)}
+                    className="min-w-0 flex-1 py-3 outline-none placeholder:text-[#838891] sm:text-lg"
+                  />
+                </div>
+                <PlayButton theme={theme} busy={!!busy} />
               </div>
               <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2 text-sm">
                 <p
@@ -374,9 +371,65 @@ function Landing({
   );
 }
 
-function PlayIcon() {
+function PlayButton({
+  theme,
+  busy,
+}: {
+  theme: BrandTheme | null;
+  busy: boolean;
+}) {
+  const mark = theme?.icon || theme?.logo;
   return (
-    <svg viewBox="0 0 16 16" className="size-4" fill="currentColor" aria-hidden>
+    <button
+      type="submit"
+      aria-label="Play my year"
+      title="Play my year"
+      aria-busy={busy}
+      disabled={busy}
+      className="relative grid size-15 shrink-0 cursor-pointer place-items-center rounded-full bg-brand text-white ring-1 ring-black/5 transition hover:scale-105 active:scale-95 disabled:scale-100 disabled:cursor-wait disabled:opacity-60 sm:size-16"
+      style={
+        theme ? { backgroundColor: theme.sleeve, color: theme.ink } : undefined
+      }
+    >
+      {busy ? (
+        <span
+          aria-hidden
+          className="gh-record grid size-9 place-items-center rounded-full"
+        >
+          <span className="size-3 rounded-full bg-white" />
+        </span>
+      ) : mark && theme ? (
+        <>
+          <span
+            key={mark}
+            className="gh-fade grid size-10 place-items-center rounded-full bg-white"
+          >
+            <Stencil
+              src={mark}
+              color="#0a2540"
+              stencil={!theme.icon && theme.stencil}
+              className="size-7 rounded-md"
+            />
+          </span>
+          <span className="absolute -right-0.5 -bottom-0.5 grid size-6 place-items-center rounded-full bg-[#0a2540] text-white ring-2 ring-white">
+            <PlayIcon className="ml-0.5 size-3" />
+          </span>
+        </>
+      ) : (
+        <PlayIcon className="ml-1 size-6" />
+      )}
+    </button>
+  );
+}
+
+function PlayIcon({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className={className}
+      fill="currentColor"
+      aria-hidden
+    >
       <path d="M3 2.7a.8.8 0 0 1 1.2-.7l9.1 5.3a.8.8 0 0 1 0 1.4L4.2 14a.8.8 0 0 1-1.2-.7z" />
     </svg>
   );
