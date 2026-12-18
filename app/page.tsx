@@ -59,8 +59,9 @@ export default function Home() {
     () => new URLSearchParams(window.location.search).get("exp") ?? "",
     () => "",
   );
-  const tab: Experiment =
-    chosen ?? EXPERIMENTS.find((e) => e.id === expParam)?.id ?? "hits";
+  const tab: Experiment = EXPERIMENTS_ON
+    ? (chosen ?? EXPERIMENTS.find((e) => e.id === expParam)?.id ?? "hits")
+    : "hits";
   const [attempt, setAttempt] = useState(0);
   const [splash, setSplash] = useState<{
     domain: string;
@@ -277,6 +278,9 @@ export default function Home() {
 }
 
 // Concepts we're trying out. The bar sits above the site and isn't part of either experience.
+// Off: only Greatest Hits is served and the Experiments bar is hidden. The other
+// concepts stay in the code; set true to bring the bar and ?exp= back.
+const EXPERIMENTS_ON: boolean = false;
 const EXPERIMENTS = [
   { id: "hits", label: "Greatest Hits" },
   { id: "wrapped", label: "Wrapped" },
@@ -327,6 +331,8 @@ function ExperimentsBar({
   onChange: (id: Experiment) => void;
 }) {
   const version = useLiveVersion();
+  // Stays mounted while hidden: useLiveVersion reloads open pages after a deploy.
+  if (!EXPERIMENTS_ON) return null;
   return (
     <div className="bg-[#0a2540] text-white">
       <div className="page-width flex h-9 items-center gap-3 text-xs">
