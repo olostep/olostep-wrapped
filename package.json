@@ -9,11 +9,16 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
     "format": "prettier --write .",
-    "check": "npm run typecheck && eslint --max-warnings=0 && prettier --check . && npm run secrets",
+    "check": "npm run typecheck && npm test && eslint --max-warnings=0 && prettier --check . && npm run secrets",
     "secrets": "git ls-files -z | xargs -0 secretlint --maskSecrets"
   },
   "dependencies": {
+    "@langfuse/client": "^6.2.0",
+    "@langfuse/otel": "^6.2.0",
+    "@langfuse/tracing": "^6.2.0",
+    "@opentelemetry/sdk-trace-node": "^2.12.2",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -23,7 +28,7 @@
   "devDependencies": {
     "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
@@ -33,6 +38,7 @@
     "secretlint": "^14.1.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
   }
 }

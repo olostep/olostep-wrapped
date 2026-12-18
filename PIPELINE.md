@@ -50,3 +50,37 @@ An agenda shows a planned talk. A recording can confirm the founder spoke. Save 
 All agents use [Olostep](https://docs.olostep.com/get-started/choose-a-tool.md) to search, map sites, scrape pages and capture screenshots. They save each claim with its date, source URL, supporting quote or screenshot, and confidence.
 
 Gap analysis sends unanswered questions back to the orchestrator while time and credits remain. The fact checker merges duplicates and drops unsupported claims. The writer turns verified highlights into a light roast with source links.
+
+## Tracing
+
+`lib/tracing.ts` sends each run to [Langfuse](https://langfuse.com) as one trace per Job. The trace ID is derived from the job ID, so every Inngest invocation of a run lands in the same trace. Tracing is off unless `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set. Inputs and outputs (prompts, page content) are recorded only with `LANGFUSE_CAPTURE_IO=1`.
+
+Call the helpers inside `step.run`, never around it: Inngest re-runs the function body on every invocation. End every step with `flushTracing()`.
+
+```ts
+export const research = inngest.createFunction(
+  { id: "research-task" },
+  { event: "task/dispatched" },
+  async ({ event, step }) => {
+    const { job, task } = event.data;
+    const evidence = await step.run("research", async () => {
+      try {
+        return await traceTask(job, task, () => runAgent(job, task));
+      } finally {
+        await flushTracing();
+      }
+    });
+    await step.run("score", async () => {
+      await scoreJob(job.id, { evidence_count: evidence.length });
+      await flushTracing();
+    });
+  },
+);
+```
+
+- `traceTask(job, task, fn)`: one agent observation per Task, named after its agent, with the task ID, parent task ID and question.
+- `traceStep(job, name, fn)`: a span for an orchestrator stage: `resolve`, `dispatch`, `review-gaps`, `verify` or `write`.
+- `traceTool(name, input, fn)`: a tool observation for the Olostep adapter. It nests under the task or step that called it. Pass the endpoint and target URL as `input` and report credits with `tool.update({ metadata: { credits } })`.
+- `scoreJob(job.id, scores)`: attaches scores to the job's trace from any invocation.
+
+LLM generations are not traced yet. Do not wrap them by hand. When `ai` 7.x is installed, add `@langfuse/vercel-ai-sdk` and register `LangfuseVercelAiSdkIntegration` in `initTracing()` (see the TODO in `lib/tracing.ts`).

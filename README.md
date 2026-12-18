@@ -63,25 +63,30 @@ npm run dev                 # http://localhost:3000
 
 This repo is public, so every secret is an env var. `lib/env.ts` is the only file that reads `process.env` (ESLint enforces this). It validates every variable with Zod when the server starts, and a missing or invalid one fails the server with a message naming it. To add a variable, add it to the schema in `lib/env.ts` and to `.env.example`. Real values go in `.env.local` (git-ignored) or the server's environment.
 
+## Tracing
+
+Pipeline runs can be traced to [Langfuse](https://langfuse.com), one trace per job. Set `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` to turn it on, and `LANGFUSE_CAPTURE_IO=1` to also record prompts and page content. See [Tracing in PIPELINE.md](PIPELINE.md#tracing) for the helpers.
+
 ## How we work
 
 - **Push straight to `main`.** That's the default. Branches and PRs are fine for risky changes or when you want a review.
 - **Pull often** (`git pull --rebase`), commit small, push often.
 - **Hooks** (lefthook, installed by `npm install`):
   - on commit: Prettier formats your staged files and secretlint blocks API keys and other secrets.
-  - on push: `npm run check` (types, lint with zero warnings, formatting, secret scan) must pass.
+  - on push: `npm run check` (types, tests, lint with zero warnings, formatting, secret scan) must pass.
 - **CI** runs `npm run check` and `npm run build` on every push and PR. If `main` is red, fixing it comes first.
 - Don't skip hooks with `--no-verify`. CI catches it anyway.
 - **Deploy:** every green push to `main` goes live at https://wrapped.olostep.com. Hosting, secrets and rollback: [docs/hosting.md](docs/hosting.md).
 
 ## Scripts
 
-| Command           | What it does                                               |
-| ----------------- | ---------------------------------------------------------- |
-| `npm run dev`     | Dev server                                                 |
-| `npm run check`   | Type check, lint, format check, secret scan: the push gate |
-| `npm run secrets` | Scan every tracked file for secrets                        |
-| `npm run format`  | Format everything                                          |
-| `npm run build`   | Production build                                           |
+| Command           | What it does                                                      |
+| ----------------- | ----------------------------------------------------------------- |
+| `npm run dev`     | Dev server                                                        |
+| `npm run check`   | Type check, tests, lint, format check, secret scan: the push gate |
+| `npm test`        | Unit tests (Vitest)                                               |
+| `npm run secrets` | Scan every tracked file for secrets                               |
+| `npm run format`  | Format everything                                                 |
+| `npm run build`   | Production build                                                  |
 
 TypeScript runs with `strict` plus `noUncheckedIndexedAccess` (array and record lookups may be `undefined`), and ESLint uses type-aware rules (no floating promises, no unsafe `any`).

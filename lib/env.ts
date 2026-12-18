@@ -13,6 +13,12 @@ const EnvSchema = z.object({
   NODE_ENV: z
     .enum(["development", "production", "test"])
     .default("development"),
+  // Langfuse tracing (lib/tracing.ts). On only when both keys are set.
+  LANGFUSE_PUBLIC_KEY: z.string().default(""),
+  LANGFUSE_SECRET_KEY: z.string().default(""),
+  LANGFUSE_BASE_URL: z.string().default("https://cloud.langfuse.com"),
+  // "1" also records inputs and outputs (prompts, page content).
+  LANGFUSE_CAPTURE_IO: z.string().default(""),
 });
 
 const parsed = EnvSchema.safeParse(process.env);
