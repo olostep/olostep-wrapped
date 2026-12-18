@@ -12,6 +12,7 @@ import { Research } from "./research";
 import Image from "next/image";
 
 import { type DnsResult, isDomain, normalizeDomain } from "../lib/domain";
+import AdTransparency from "./ad-transparency";
 
 const SOURCES = [
   { name: "X posts", detail: "founders and the team" },
@@ -120,6 +121,7 @@ export default function Home() {
   const preview = isDomain(typedDomain) ? typedDomain : "";
   const domain = reading ?? (preview || "yourcompany.com");
   const [dns, setDns] = useState<(DnsResult & { domain: string }) | null>(null);
+  const [tab, setTab] = useState<Tab>("wrapped");
 
   // Look up DNS as they type, debounced so we don't query every keystroke.
   useEffect(() => {
@@ -192,134 +194,176 @@ export default function Home() {
 
       <div className="relative z-10 mx-auto flex min-h-dvh max-w-7xl flex-col px-5 sm:px-8">
         <Header />
+        <Tabs tab={tab} onChange={setTab} />
 
-        <main className="grid flex-1 grid-cols-[minmax(0,1fr)] items-center gap-14 py-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:gap-10 lg:py-4">
-          <section>
-            <p
-              className="rise inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-[11px] tracking-[0.14em] text-chalk/80 uppercase backdrop-blur"
-              style={delay(50)}
-            >
-              <span className="relative flex size-2">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-lime opacity-70" />
-                <span className="relative inline-flex size-2 rounded-full bg-lime" />
-              </span>
-              For founders · Seed → Series D
-            </p>
-
-            <h1 className="mt-6 font-display text-[2.9rem] leading-[0.88] font-extrabold tracking-[-0.045em] sm:text-[5.4rem] xl:text-[6.4rem]">
-              <span className="rise block" style={delay(150)}>
-                Your startup&apos;s
-              </span>
-              <span className="rise block" style={delay(280)}>
-                year,{" "}
-                <span className="text-flow inline-block pr-2 italic">
-                  wrapped.
-                </span>
-              </span>
-            </h1>
-
-            <p
-              className="rise mt-6 max-w-lg text-lg leading-snug text-chalk/70"
-              style={delay(420)}
-            >
-              Drop your domain. We read everything your company, founders and
-              team put on the public internet in 2026 and turn it into a story
-              worth posting.{" "}
-              <span className="text-chalk">
-                A light roast. Still on your side.
-              </span>
-            </p>
-
-            <form
-              onSubmit={onSubmit}
-              className="rise mt-10 max-w-xl"
-              style={delay(560)}
-            >
-              <label htmlFor="domain" className="sr-only">
-                Company domain
-              </label>
-              <div className="group relative">
-                <div className="ring-glow absolute -inset-1 rounded-full opacity-0 transition-opacity duration-500 group-focus-within:opacity-50" />
-                <div className="ring relative flex items-center gap-2 rounded-full p-1.5 pl-6">
-                  <span className="hidden font-mono text-sm text-mute sm:block">
-                    https://
-                  </span>
-                  <input
-                    id="domain"
-                    name="domain"
-                    value={raw}
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder="northwind.com"
-                    onChange={(event) => {
-                      setRaw(event.target.value);
-                      if (error) setError("");
-                      if (reading) {
-                        history.replaceState(null, "", "/");
-                        setReading(null);
-                      }
-                    }}
-                    className="min-w-0 flex-1 bg-transparent py-3 font-display text-xl font-semibold tracking-tight text-chalk outline-none placeholder:text-chalk/25 sm:text-2xl"
-                  />
-                  <DnsLight status={dnsStatus} />
-                  <button
-                    type="submit"
-                    className="group/btn relative shrink-0 overflow-hidden rounded-full bg-lime px-5 py-3.5 font-display text-base font-bold text-void transition-transform hover:scale-[1.04] active:scale-95 sm:px-7"
-                  >
-                    <span className="relative z-10 inline-flex items-center gap-2">
-                      Wrap it
-                      <span className="transition-transform group-hover/btn:translate-x-1">
-                        →
-                      </span>
-                    </span>
-                    <span className="shimmer absolute inset-0 opacity-0 transition-opacity group-hover/btn:opacity-100" />
-                  </button>
-                </div>
-              </div>
+        {tab === "ads" ? (
+          <AdTransparency initialDomain={reading ?? preview} />
+        ) : (
+          <main className="grid flex-1 grid-cols-[minmax(0,1fr)] items-center gap-14 py-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:gap-10 lg:py-4">
+            <section>
               <p
-                className={`mt-4 pl-6 font-mono text-xs ${hint.tone}`}
-                aria-live="polite"
+                className="rise inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-[11px] tracking-[0.14em] text-chalk/80 uppercase backdrop-blur"
+                style={delay(50)}
               >
-                {hint.text}
-              </p>
-            </form>
-
-            <div className="rise mt-12 flex flex-wrap gap-2" style={delay(700)}>
-              {SOURCES.map((source) => (
-                <span
-                  key={source.name}
-                  className="rounded-full border border-white/10 px-3 py-1 font-mono text-[11px] tracking-[0.12em] text-chalk/60 uppercase"
-                >
-                  {source.name}
+                <span className="relative flex size-2">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-lime opacity-70" />
+                  <span className="relative inline-flex size-2 rounded-full bg-lime" />
                 </span>
-              ))}
-            </div>
-          </section>
+                For founders · Seed → Series D
+              </p>
 
-          <div
-            className="rise flex justify-center lg:justify-end"
-            style={delay(350)}
-          >
-            {reading ? (
-              <Research
-                key={reading + attempt}
-                domain={reading}
-                resume={submitted === undefined ? resume : ""}
-              />
-            ) : (
-              <Phone domain={domain} ghost={!preview} />
-            )}
-          </div>
-        </main>
+              <h1 className="mt-6 font-display text-[2.9rem] leading-[0.88] font-extrabold tracking-[-0.045em] sm:text-[5.4rem] xl:text-[6.4rem]">
+                <span className="rise block" style={delay(150)}>
+                  Your startup&apos;s
+                </span>
+                <span className="rise block" style={delay(280)}>
+                  year,{" "}
+                  <span className="text-flow inline-block pr-2 italic">
+                    wrapped.
+                  </span>
+                </span>
+              </h1>
+
+              <p
+                className="rise mt-6 max-w-lg text-lg leading-snug text-chalk/70"
+                style={delay(420)}
+              >
+                Drop your domain. We read everything your company, founders and
+                team put on the public internet in 2026 and turn it into a story
+                worth posting.{" "}
+                <span className="text-chalk">
+                  A light roast. Still on your side.
+                </span>
+              </p>
+
+              <form
+                onSubmit={onSubmit}
+                className="rise mt-10 max-w-xl"
+                style={delay(560)}
+              >
+                <label htmlFor="domain" className="sr-only">
+                  Company domain
+                </label>
+                <div className="group relative">
+                  <div className="ring-glow absolute -inset-1 rounded-full opacity-0 transition-opacity duration-500 group-focus-within:opacity-50" />
+                  <div className="ring relative flex items-center gap-2 rounded-full p-1.5 pl-6">
+                    <span className="hidden font-mono text-sm text-mute sm:block">
+                      https://
+                    </span>
+                    <input
+                      id="domain"
+                      name="domain"
+                      value={raw}
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder="northwind.com"
+                      onChange={(event) => {
+                        setRaw(event.target.value);
+                        if (error) setError("");
+                        if (reading) {
+                          history.replaceState(null, "", "/");
+                          setReading(null);
+                        }
+                      }}
+                      className="min-w-0 flex-1 bg-transparent py-3 font-display text-xl font-semibold tracking-tight text-chalk outline-none placeholder:text-chalk/25 sm:text-2xl"
+                    />
+                    <DnsLight status={dnsStatus} />
+                    <button
+                      type="submit"
+                      className="group/btn relative shrink-0 overflow-hidden rounded-full bg-lime px-5 py-3.5 font-display text-base font-bold text-void transition-transform hover:scale-[1.04] active:scale-95 sm:px-7"
+                    >
+                      <span className="relative z-10 inline-flex items-center gap-2">
+                        Wrap it
+                        <span className="transition-transform group-hover/btn:translate-x-1">
+                          →
+                        </span>
+                      </span>
+                      <span className="shimmer absolute inset-0 opacity-0 transition-opacity group-hover/btn:opacity-100" />
+                    </button>
+                  </div>
+                </div>
+                <p
+                  className={`mt-4 pl-6 font-mono text-xs ${hint.tone}`}
+                  aria-live="polite"
+                >
+                  {hint.text}
+                </p>
+              </form>
+
+              <div
+                className="rise mt-12 flex flex-wrap gap-2"
+                style={delay(700)}
+              >
+                {SOURCES.map((source) => (
+                  <span
+                    key={source.name}
+                    className="rounded-full border border-white/10 px-3 py-1 font-mono text-[11px] tracking-[0.12em] text-chalk/60 uppercase"
+                  >
+                    {source.name}
+                  </span>
+                ))}
+              </div>
+            </section>
+
+            <div
+              className="rise flex justify-center lg:justify-end"
+              style={delay(350)}
+            >
+              {reading ? (
+                <Research
+                  key={reading + attempt}
+                  domain={reading}
+                  resume={submitted === undefined ? resume : ""}
+                />
+              ) : (
+                <Phone domain={domain} ghost={!preview} />
+              )}
+            </div>
+          </main>
+        )}
       </div>
 
-      <Bands />
-      <WhatsInside />
-      <Closer />
+      {tab === "wrapped" && (
+        <>
+          <Bands />
+          <WhatsInside />
+          <Closer />
+        </>
+      )}
       <Footer />
     </div>
+  );
+}
+
+const TABS = [
+  { id: "wrapped", label: "Wrapped" },
+  { id: "ads", label: "Ad Transparency" },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
+
+/** Concept tabs: each one explores a different idea on the same page. */
+function Tabs({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
+  return (
+    <nav
+      aria-label="Concepts"
+      className="flex gap-1 self-start rounded-full border border-white/10 bg-white/5 p-1 backdrop-blur"
+    >
+      {TABS.map(({ id, label }) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={tab === id}
+          onClick={() => onChange(id)}
+          className={`rounded-full px-4 py-1.5 font-mono text-[11px] tracking-[0.14em] uppercase transition-colors ${
+            tab === id ? "bg-chalk text-void" : "text-chalk/70 hover:text-chalk"
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </nav>
   );
 }
 

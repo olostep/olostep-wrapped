@@ -10,6 +10,10 @@ The landing page is that step. The only input is the company domain. Next to the
 
 The post should read like something a founder would actually write: "hey, we've done this and this, our team has grown 10x, 30 new products." The numbers and the claims come from the public record for that company, not from a fixed template.
 
+## Concept tabs
+
+Tabs at the top of the landing page hold concepts we are exploring. **Ad Transparency** takes a domain and shows its ads from Google's Ads Transparency Center (Search, YouTube, Maps, Play, Shopping; US region; the latest 100 per platform), via the Olostep `@olostep/google-ads-transparency` parser through `/api/ads`. Each lookup costs about 150 Olostep credits.
+
 ## What it pulls
 
 Everything comes from the public web.

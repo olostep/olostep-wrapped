@@ -4,6 +4,7 @@
 import "server-only";
 import { z } from "zod";
 import { env } from "./env";
+import { type AdPlatformId, adsUrl, decodeAds } from "./ads";
 import { traceTool } from "./tracing";
 
 const TIMEOUT_MS = 90_000;
@@ -241,6 +242,33 @@ export function googleHints(domain: string, signal: AbortSignal) {
           .map(({ title, snippet }) =>
             [title, snippet].join(" ").slice(0, 250),
           );
+      },
+    ),
+  );
+}
+
+/** A domain's ads on one Google platform: the first page, up to 100 ads. */
+export function googleAds(
+  domain: string,
+  platform: AdPlatformId,
+  signal: AbortSignal,
+) {
+  const url = adsUrl(domain, platform);
+  return traceTool("olostep.ads", { url }, (tool) =>
+    post(
+      "scrapes",
+      {
+        url_to_scrape: url,
+        formats: ["json"],
+        parser: { id: "@olostep/google-ads-transparency" },
+      },
+      signal,
+      (raw) => {
+        const data = decodeAds(raw);
+        tool.update({
+          metadata: { credits: data.credits, ads: data.ads.length },
+        });
+        return data;
       },
     ),
   );
