@@ -133,6 +133,39 @@ export function ground(
 export function queries(job: State, task: Work) {
   const { domain, company, year } = job;
   const name = `"${company}" ${year}`;
+  if (
+    task.extraPages &&
+    task.agent !== "discovery" &&
+    task.agent !== "history" &&
+    task.agent !== "editor"
+  ) {
+    const topics = {
+      product: [
+        "release notes OR changelog",
+        "integration OR feature OR launched",
+      ],
+      people: ["hiring OR joined OR promoted", "founder OR leadership OR team"],
+      events: [
+        "speaker OR panel OR workshop",
+        "meetup OR hackathon OR conference",
+      ],
+      media: [
+        "customer OR partner OR adoption",
+        "news OR investment OR acquisition",
+      ],
+    };
+    // Search each quarter separately so late-year results cannot crowd out earlier work.
+    const starts = ["01-01", "04-01", "07-01", "10-01"].map(
+      (day) => year + "-" + day,
+    );
+    const terms = topics[task.agent];
+    return starts.flatMap((start, i) =>
+      terms.map(
+        (topic, j) =>
+          `"${company}" (${topic}) ${j === 1 ? "-site:" + domain : ""} after:${start} before:${starts[i + 1] ?? year + 1 + "-01-01"}`,
+      ),
+    );
+  }
   if (task.parentTaskId) return [`${name} ${task.question}`];
   const official = `site:${domain} ${year}`;
   const external = `${name} -site:${domain}`;
@@ -213,6 +246,12 @@ export function pageKey(raw: string) {
   return url.href;
 }
 
+export function distinctPages(reports: State["reports"]) {
+  return new Set(
+    Object.values(reports).flatMap((r) => r.sources.map((s) => pageKey(s.url))),
+  );
+}
+
 export function relatedLinks(
   domain: string,
   pages: Source[],
@@ -281,11 +320,7 @@ async function retrieve(
       results.slice(0, 2).some((r) => r.status === "rejected"))
   )
     throw new Error("Incomplete search");
-  const seen = new Set(
-    Object.values(job.reports).flatMap((r) =>
-      r.sources.map((s) => pageKey(s.url)),
-    ),
-  );
+  const seen = distinctPages(job.reports);
   const pages: Source[] = [];
   // Interleave ranks so one query cannot displace other sources.
   for (let i = 0; i < 10; i++)
@@ -306,7 +341,7 @@ async function retrieve(
       ...linked.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])),
     );
   }
-  return pages.slice(0, 46);
+  return pages.slice(0, task.extraPages ?? 46);
 }
 
 export function sharedFindings(job: State) {

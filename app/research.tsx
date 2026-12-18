@@ -36,9 +36,14 @@ const order = [
   "events",
   "media",
   "history",
+  "extra",
   "follow",
   "editor",
 ];
+
+function taskOrder(task: Run["tasks"][number]) {
+  return order.indexOf(task.id.split("-")[0]!);
+}
 
 export function Research({
   domain,
@@ -104,9 +109,7 @@ export function Research({
     };
   }, [domain, resume, retry]);
   const tasks = [...(run?.tasks ?? [])].sort(
-    (a, b) =>
-      order.indexOf(a.parentTaskId ? "follow" : a.id) -
-      order.indexOf(b.parentTaskId ? "follow" : b.id),
+    (a, b) => taskOrder(a) - taskOrder(b),
   );
   const finished = tasks.filter((t) =>
     ["done", "failed"].includes(t.status),
@@ -178,10 +181,12 @@ export function Research({
               <li key={t.id} className="py-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <strong className="capitalize">
-                    {t.parentTaskId
-                      ? (tasks.find((parent) => parent.id === t.parentTaskId)
-                          ?.agent ?? t.parentTaskId) + " → "
-                      : ""}
+                    {t.id.startsWith("extra-")
+                      ? "Quarterly · "
+                      : t.parentTaskId
+                        ? (tasks.find((parent) => parent.id === t.parentTaskId)
+                            ?.agent ?? t.parentTaskId) + " → "
+                        : ""}
                     {t.agent}
                   </strong>
                   <span

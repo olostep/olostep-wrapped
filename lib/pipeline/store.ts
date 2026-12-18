@@ -30,6 +30,7 @@ export type Work = {
   agent: Agent | "editor";
   question: string;
   parentTaskId: string | null;
+  extraPages?: number;
 };
 export type Report = {
   evidence: Evidence[];
@@ -42,6 +43,7 @@ export type State = Job & {
   founders?: string[];
   followUps?: string[];
   rounds?: number;
+  checkCoverage?: boolean;
   screening?: {
     score: number | null;
     signals: string[];
@@ -97,7 +99,8 @@ export async function startJob(raw: unknown, reuseActive = false) {
     domain,
     year,
     stage: "resolve",
-    remainingCredits: 13,
+    remainingCredits: 17,
+    checkCoverage: true,
     result: null,
     company: domain,
     reports: {},

@@ -82,6 +82,8 @@ Discovery also searches X and LinkedIn for evidence of milestones. Each research
 
 Each search-based first-round task analyzes up to 46 pages. Specialists read batches of up to ten pages. Shared progress counts distinct URLs without tracking parameters or fragments and distinct hostnames without www. Parallel agents can read the same page. Only pages from successful extraction batches count.
 
+Below 150 distinct pages after the initial searches, Product, People, Events and Media each run one additional pass with two searches per quarter. Previously analyzed URLs are filtered out.
+
 Up to three rounds of two follow-ups prioritize distinct specialist leads and can start once only History remains. Each follow-up searches one lead. The editor waits for History and follow-ups. Each task must ground its own claims in retrieved sources.
 
 Suppose a founder posts “Great week in Berlin!” The orchestrator sends two agents to [search through Olostep](https://docs.olostep.com/features/search.md).

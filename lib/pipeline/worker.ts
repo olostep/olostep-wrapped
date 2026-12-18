@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { traceTask, traceStep, flushTracing } from "../tracing";
 import { env } from "../env";
-import { roles, research } from "./research";
+import { roles, research, distinctPages } from "./research";
 import { edit } from "./editor";
 import {
   claim,
@@ -46,6 +46,23 @@ export function advance(
     }));
   }
   if (!last && !onlyHistory) return [];
+  if (job.checkCoverage && job.stage === "dispatch") {
+    job.checkCoverage = false;
+    const count = distinctPages(job.reports).size;
+    if (count < 150) {
+      // Leave space for six ten-page leads and both archive captures.
+      const extraPages = Math.min(46, Math.floor((300 - 60 - 2 - count) / 4));
+      return (["product", "people", "events", "media"] as const).map(
+        (agent) => ({
+          agent,
+          id: "extra-" + agent,
+          parentTaskId: agent,
+          extraPages,
+          question: "Search each quarter for additional " + agent + " evidence",
+        }),
+      );
+    }
+  }
   if ((job.stage === "dispatch" || job.followUps) && (job.rounds ?? 0) < 3) {
     const used = (job.followUps ??= []);
     const next: Work[] = [];

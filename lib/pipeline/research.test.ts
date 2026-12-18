@@ -325,3 +325,40 @@ test("read distinct pages in batches, preserving source and evidence IDs across 
     vi.restoreAllMocks();
   }
 });
+
+test("low coverage triggers one quarterly pass, counting distinct URLs across tasks", () => {
+  const state: State = {
+    ...structuredClone(job),
+    stage: "dispatch",
+    checkCoverage: true,
+    remainingCredits: 12,
+  };
+  const report = ground(
+    state,
+    task,
+    pages,
+    { company: job.company, exclusion: "", findings: [], leads: [] },
+    0,
+  ).report;
+  report.sources = Array.from({ length: 100 }, (_, i) => ({
+    url: "https://example.com/" + i,
+    screenshotRef: null,
+  }));
+  state.reports = { product: report, media: report };
+  const extra = advance(state, { ...task, agent: "people" }, true);
+  expect(extra).toHaveLength(4);
+  expect(extra[0]?.extraPages).toBe(34);
+  const plan = queries(state, extra[0]!);
+  expect(new Set(plan).size).toBe(8);
+  expect(plan[7]).toContain("before:2027-01-01");
+  expect(advance(state, extra[3]!, true)[0]?.agent).toBe("editor");
+  state.stage = "dispatch";
+  state.checkCoverage = true;
+  state.reports.media = {
+    ...report,
+    sources: report.sources.map((s) => ({ ...s, url: s.url + "b" })),
+  };
+  expect(advance(state, { ...task, agent: "events" }, true)[0]?.agent).toBe(
+    "editor",
+  );
+});
