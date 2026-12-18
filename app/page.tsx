@@ -113,21 +113,24 @@ export default function Home() {
 
   return (
     <div className="overflow-x-clip">
-      <header className="border-b border-black/10">
-        <div className="page-width flex h-18 items-center justify-between sm:h-21">
-          <div className="flex items-center gap-3.5 sm:gap-5">
-            <Wordmark />
-            <span className="border-l border-black/20 pl-3.5 font-display text-lg tracking-tight sm:pl-5 sm:text-xl">
+      <header className="sticky top-0 z-20 bg-white/80 backdrop-blur-sm">
+        <div className="page-width flex h-[57px] items-center justify-between md:h-[66px]">
+          <div className="flex items-center gap-2.5 sm:gap-4">
+            <Wordmark className="w-20 sm:w-25" />
+            <span className="border-l border-black/20 pl-2.5 font-display text-base tracking-tight sm:pl-4 sm:text-lg">
               Wrapped
             </span>
           </div>
-          <nav className="flex items-center gap-8 text-sm max-[350px]:hidden">
-            <a href="#inside" className="hidden hover:text-brand sm:block">
+          <nav className="flex items-center gap-6 text-sm">
+            <a
+              href="#inside"
+              className="inline-flex h-8 items-center rounded-full border border-gray-200 bg-white px-3 transition-colors hover:bg-beige sm:px-4"
+            >
               What’s inside
             </a>
             <a
               href="https://www.olostep.com"
-              className="flex items-center gap-1.5 hover:text-brand"
+              className="hidden items-center gap-1.5 hover:text-brand sm:flex"
             >
               Olostep.com <Arrow className="size-4 -rotate-45" />
             </a>
@@ -211,7 +214,7 @@ export default function Home() {
   );
 }
 
-function Wordmark() {
+function Wordmark({ className = "w-23 sm:w-27" }: { className?: string }) {
   return (
     <a href="https://www.olostep.com">
       <Image
@@ -219,7 +222,7 @@ function Wordmark() {
         alt="Olostep"
         width={341}
         height={102}
-        className="w-23 sm:w-27"
+        className={className}
       />
     </a>
   );
