@@ -15,7 +15,13 @@ This file is where we share rules: one file for every person and every coding ag
 
 ## Hackathon
 
-This is a hackathon. Build the working feature as fast as possible. Code quality does not matter: skip polish, refactors, tests, and structure that slow the demo down.
+This is a hackathon. Build the working feature as fast as possible. Speed matters more than code quality, but quality still matters: skip polish, refactors, tests, and structure only where they slow the demo down.
+
+**Scale is not optional:** design for 1,000 concurrent users, each running a workflow of about 10 minutes.
+
+- Never run a workflow inside one HTTP request. Start it, return a job id at once, and let the page poll or stream progress.
+- Keep job state outside process memory, so a deploy or restart (we push to `main` often) doesn't lose running jobs. Steps must be safe to resume.
+- Every outbound call (Olostep, LLMs) is async, with a timeout, retries, and a concurrency limit. No blocking or CPU-heavy work on the request path.
 
 Agents own this repo. Work in small iterations: one slice of the feature, then commit and push to `main` before starting the next. Do not wait for a separate commit or push instruction.
 
