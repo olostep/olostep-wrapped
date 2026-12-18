@@ -109,7 +109,7 @@ export default function AgentCrew({ run }: { run: Run | null }) {
       >
         <span
           aria-hidden
-          className={`size-2 shrink-0 rounded-full ${finished ? "bg-blue-300" : "gh-blink bg-tomato"}`}
+          className={`size-2 shrink-0 rounded-full ${finished ? "bg-blue-300" : "gh-blink bg-cream"}`}
         />
         <span className="font-display text-[15px] leading-none font-bold tracking-tight">
           Session crew
@@ -154,7 +154,7 @@ export default function AgentCrew({ run }: { run: Run | null }) {
                       <Eq />
                     ) : (
                       <span
-                        className={`size-1.5 rounded-full ${done ? "bg-blue-300" : t.status === "failed" ? "bg-tomato" : "ring-1 ring-cream/35"}`}
+                        className={`size-1.5 rounded-full ${done ? "bg-blue-300" : t.status === "failed" ? "bg-red-400" : "ring-1 ring-cream/35"}`}
                       />
                     )}
                   </span>
@@ -211,13 +211,13 @@ export default function AgentCrew({ run }: { run: Run | null }) {
               href={latest.sources[0]?.url}
               target="_blank"
               rel="noopener noreferrer"
-              className={`gh-fade block border-t border-cream/10 px-3.5 py-2.5 hover:bg-cream/5 ${latest.urgent ? "bg-tomato/15" : ""}`}
+              className={`gh-fade block border-t border-cream/10 px-3.5 py-2.5 hover:bg-cream/5 ${latest.urgent ? "bg-red-500/20" : ""}`}
             >
               <span className="flex items-center gap-2 font-tape text-[10px] tracking-[0.14em] text-cream/60 uppercase">
                 {latest.urgent ? (
                   <span
                     title="Flagged urgent: passed to every agent on this company"
-                    className="rounded-full bg-tomato px-1.5 py-px text-wax"
+                    className="rounded-full bg-red-500 px-1.5 py-px text-white"
                   >
                     Urgent
                   </span>
