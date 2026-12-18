@@ -19,6 +19,9 @@ Everything comes from the public web.
 - People and company search, to show how the team grew
 - Changelog and website updates
 - The company site in the web archive at the start of the year and at the end, as screenshots of how the site changed
+- Ad transparency libraries (Meta, Google, LinkedIn, TikTok, X): what the company advertised during the year
+
+The full list of topics and sources is in [TOPICS-OF-INTEREST.md](TOPICS-OF-INTEREST.md).
 
 The before-and-after site is the piece meant to travel. A founder can post the two screenshots and the rest of the recap without explaining the product.
 

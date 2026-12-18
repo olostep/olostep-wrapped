@@ -13,6 +13,7 @@ This file is where we share rules: one file for every person and every coding ag
 - **Local secrets go only in `.env.local`** at the repo root. Git ignores every `.env*` file except `.env.example` (names only, never values), and the secret scan (commit hook, `npm run check`, CI) blocks Olostep, OpenRouter, Langfuse and Postgres credentials and any other env file.
 - Read env vars only through `lib/env.ts` (ESLint blocks `process.env` everywhere else). Add each new one to its schema and to `.env.example`. Only `NEXT_PUBLIC_*` vars reach the browser, so never put a secret in one.
 - **Database:** Postgres on the team server; production uses database `wrapped`. Locally, use your own database `dev_<first name from git config user.name, lowercase>`: put `DATABASE_URL=postgres://dev:<team dev password>@wrapped.olostep.com:5432/dev_<name>?sslmode=require` in `.env.local` (get the password from the team, never commit it). If that database doesn't exist yet, connect to database `postgres` with the same login and run `CREATE DATABASE dev_<name>`.
+- **What we research:** [TOPICS-OF-INTEREST.md](TOPICS-OF-INTEREST.md) lists what we want to know about a company and where we look. Read it before working on research or cards, and keep it current.
 - Keep replies to your user short: the outcome and anything you need from them, in a few lines. No long reports; we work at hackathon speed.
 - `npm run check` must pass before you push (the pre-push hook runs it). Never skip the hooks with `--no-verify`: fix what they report.
 
