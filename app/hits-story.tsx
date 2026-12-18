@@ -663,13 +663,18 @@ function Studio({
           </button>
         </div>
       ) : (
-        <p className="ghs-copy gh-fade" style={{ animationDelay: "300ms" }}>
+        // Fixed height (label + 3 lines) so the rotating question never
+        // resizes the centred scene and makes everything jump.
+        <p
+          className="ghs-copy gh-fade h-[calc(4.35em+1.25rem)] overflow-hidden"
+          style={{ animationDelay: "300ms" }}
+        >
           {now ? (
             <span key={now.id + tick} className="gh-fade block">
-              <span className="font-tape text-xs tracking-[0.18em] text-acid uppercase">
+              <span className="block font-tape text-xs leading-5 tracking-[0.18em] text-acid uppercase">
                 Now recording · {now.agent}
               </span>
-              <br />“{now.question}”
+              <span className="line-clamp-3">“{now.question}”</span>
             </span>
           ) : null}
         </p>
