@@ -26,6 +26,8 @@ The before-and-after site is the piece meant to travel. A founder can post the t
 
 [Olostep](https://olostep.com) is the scraping backend. Search, page scrapes, and people and company search all go through it, including archived copies of the company site.
 
+See the [research pipeline proposal](PIPELINE.md) for agent responsibilities, shared data and work teammates can pick up.
+
 ## Local development
 
 ```bash
