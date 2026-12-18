@@ -43,7 +43,7 @@ function domainParam() {
 }
 
 export default function Home() {
-  const [tab, setTab] = useState("wrapped");
+  const [tab, setTab] = useState<Experiment>("wrapped");
   const [attempt, setAttempt] = useState(0);
   const resume = useSyncExternalStore(
     noSubscribe,
@@ -121,20 +121,14 @@ export default function Home() {
 
   return (
     <div className="overflow-x-clip">
+      <ExperimentsBar value={tab} onChange={setTab} />
       <header className="sticky top-0 z-20 h-[57px] border-b border-black/8 bg-white/80 backdrop-blur-sm md:h-[66px]">
         <div className="page-width flex h-full items-center justify-between">
           <div className="flex items-center gap-2.5 sm:gap-4">
             <Wordmark className="w-20 max-[350px]:w-17 sm:w-25" />
-            <select
-              aria-label="Concepts"
-              value={tab}
-              onChange={(event) => setTab(event.target.value)}
-              className="cursor-pointer border-l border-black/20 pl-2 font-display text-base tracking-tight hover:text-brand [field-sizing:content] sm:pl-3 sm:text-lg"
-              style={tab === "wrapped" ? { maxWidth: "6.25em" } : undefined}
-            >
-              <option value="wrapped">Wrapped</option>
-              <option value="ads">Ad Transparency</option>
-            </select>
+            <span className="border-l border-black/20 pl-2 font-display text-base tracking-tight sm:pl-3 sm:text-lg">
+              {EXPERIMENTS.find((e) => e.id === tab)?.label}
+            </span>
           </div>
           {tab === "wrapped" && (
             <a
@@ -236,6 +230,48 @@ export default function Home() {
           <p>© 2026 Olostep</p>
         </div>
       </footer>
+    </div>
+  );
+}
+
+// Concepts we're trying out. The bar sits above the site and isn't part of either experience.
+const EXPERIMENTS = [
+  { id: "wrapped", label: "Wrapped" },
+  { id: "ads", label: "Ad Transparency" },
+] as const;
+type Experiment = (typeof EXPERIMENTS)[number]["id"];
+
+function ExperimentsBar({
+  value,
+  onChange,
+}: {
+  value: Experiment;
+  onChange: (id: Experiment) => void;
+}) {
+  return (
+    <div className="bg-[#0a2540] text-white">
+      <div className="page-width flex h-9 items-center gap-3 text-xs">
+        <span className="font-mono tracking-wider text-white/60 uppercase">
+          Experiments
+        </span>
+        <div role="group" aria-label="Experiments" className="flex gap-1">
+          {EXPERIMENTS.map((experiment) => (
+            <button
+              key={experiment.id}
+              type="button"
+              aria-pressed={value === experiment.id}
+              onClick={() => onChange(experiment.id)}
+              className={
+                value === experiment.id
+                  ? "cursor-pointer rounded-full bg-white px-2.5 py-0.5 text-[#0a2540]"
+                  : "cursor-pointer rounded-full px-2.5 py-0.5 text-white/80 hover:bg-white/10"
+              }
+            >
+              {experiment.label}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

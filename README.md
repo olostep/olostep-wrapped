@@ -12,7 +12,7 @@ The post should read like something a founder would actually write: "hey, we've 
 
 ## Concept switcher
 
-Use the Wrapped dropdown next to the Olostep logo to switch concepts. **Ad Transparency** takes a domain and shows its ads from Google's Ads Transparency Center (Search, YouTube, Maps, Play, Shopping; US region; the latest 100 per platform), via the Olostep `@olostep/google-ads-transparency` parser through `/api/ads`. Each lookup costs about 150 Olostep credits.
+The dark Experiments bar at the very top switches concepts. It sits above the site and isn't part of either experience. **Ad Transparency** takes a domain and shows its ads from Google's Ads Transparency Center (Search, YouTube, Maps, Play, Shopping; US region; the latest 100 per platform), via the Olostep `@olostep/google-ads-transparency` parser through `/api/ads`. Each lookup costs about 150 Olostep credits.
 
 ## What it pulls
 
