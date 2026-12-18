@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 
 type Run = {
+  pages: number;
+  sites: number;
   domain: string;
   company: string;
   stage: string;
@@ -34,8 +36,7 @@ const order = [
   "events",
   "media",
   "history",
-  "follow-0",
-  "follow-1",
+  "follow",
   "editor",
 ];
 
@@ -103,7 +104,9 @@ export function Research({
     };
   }, [domain, resume, retry]);
   const tasks = [...(run?.tasks ?? [])].sort(
-    (a, b) => order.indexOf(a.id) - order.indexOf(b.id),
+    (a, b) =>
+      order.indexOf(a.parentTaskId ? "follow" : a.id) -
+      order.indexOf(b.parentTaskId ? "follow" : b.id),
   );
   const finished = tasks.filter((t) =>
     ["done", "failed"].includes(t.status),
@@ -166,13 +169,19 @@ export function Research({
         <details open={!complete} className="mt-5">
           <summary className="cursor-pointer text-sm">
             {finished}/{tasks.length} tasks finished · {count} findings
+            <span className="block text-xs text-chalk/75">
+              {run.pages} distinct pages across {run.sites} sites
+            </span>
           </summary>
           <ul className="mt-3 divide-y divide-white/10">
             {tasks.map((t) => (
               <li key={t.id} className="py-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <strong className="capitalize">
-                    {t.parentTaskId ? t.parentTaskId + " → " : ""}
+                    {t.parentTaskId
+                      ? (tasks.find((parent) => parent.id === t.parentTaskId)
+                          ?.agent ?? t.parentTaskId) + " → "
+                      : ""}
                     {t.agent}
                   </strong>
                   <span
@@ -188,7 +197,7 @@ export function Research({
                 )}
                 {t.status === "done" && t.agent !== "editor" && (
                   <p className="text-xs text-chalk/65">
-                    {t.sources} sources · {t.findings} findings
+                    {t.sources} pages · {t.findings} findings
                   </p>
                 )}
                 {t.agent === "discovery" && t.status === "running" && (

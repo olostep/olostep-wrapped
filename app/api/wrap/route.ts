@@ -1,3 +1,4 @@
+import { pageKey } from "../../../lib/pipeline/research";
 import { ensureWorker } from "../../../lib/pipeline/worker";
 import { z } from "zod";
 import { env } from "../../../lib/env";
@@ -38,8 +39,16 @@ export async function GET(request: Request) {
   if (!job) return new Response(null, { status: 404 });
   const { domain, company, stage, result, reason, reports, tasks, cards } = job;
   const evidence = Object.values(reports).flatMap((r) => r.evidence);
+  const pages = new Set(
+    Object.values(reports).flatMap((r) => r.sources.map((s) => pageKey(s.url))),
+  );
+  const sites = new Set(
+    [...pages].map((page) => new URL(page).hostname.replace(/^www\./, "")),
+  );
   return Response.json(
     {
+      pages: pages.size,
+      sites: sites.size,
       domain,
       company,
       stage,

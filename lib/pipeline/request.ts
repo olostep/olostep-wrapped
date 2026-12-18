@@ -27,7 +27,7 @@ export function provider(base: string, key: string, concurrency: number) {
               "Content-Type": "application/json",
             },
             body: JSON.stringify(body),
-            signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+            signal: AbortSignal.any([signal, AbortSignal.timeout(50000)]),
           });
           if (!response.ok) {
             await response.body?.cancel();

@@ -1,5 +1,12 @@
-import { expect, test } from "vitest";
-import { ground, sharedFindings } from "./research";
+import { expect, test, vi } from "vitest";
+import {
+  ground,
+  sharedFindings,
+  research,
+  queries,
+  relatedLinks,
+  pageKey,
+} from "./research";
 import type { State, Work } from "./store";
 
 const job: State = {
@@ -197,4 +204,124 @@ test("follow-ups can overlap history but verification waits for both", () => {
   expect(follow?.agent).toBe("events");
   expect(advance(state, follow!, false, result, true)).toEqual([]);
   expect(advance(state, siblings[4]!, true, result)[0]?.agent).toBe("editor");
+});
+
+test("targeted companies get coverage outside the initial signals and named founder searches", () => {
+  const state = structuredClone(job);
+  const result = ground(
+    state,
+    task,
+    pages,
+    { company: job.company, exclusion: "", findings: [finding], leads: [] },
+    1,
+  );
+  result.founders = ["Jordan Example"];
+  const work = advance(state, task, true, result);
+  expect(work.map((t) => t.agent)).toEqual([
+    "product",
+    "people",
+    "events",
+    "media",
+    "history",
+  ]);
+  expect(queries(state, work[0]!)).toHaveLength(8);
+  expect(
+    queries(state, work[1]!).some((q) => q.includes("Jordan Example")),
+  ).toBe(true);
+  expect(queries(state, work[2]!)).toHaveLength(5);
+});
+
+test("follow only new company article links, ignoring tracking, credentials and other hosts", () => {
+  const text =
+    "[a](/blog/launch?utm_source=x#start) [b](/blog/launch) [c](https://other.example.com/blog/wrong) [d](/news/old) [e](https://user@example.com/news/private)";
+  expect(
+    relatedLinks(
+      job.domain,
+      [{ ...pages[0]!, text }],
+      new Set([pageKey("https://example.com/news/old")]),
+    ),
+  ).toEqual(["https://example.com/blog/launch"]);
+});
+
+test("three rounds have unique IDs and queries, then reserve the editor slot", () => {
+  const state = structuredClone(job);
+  state.remainingCredits = 13;
+  const result = ground(
+    state,
+    task,
+    pages,
+    { company: job.company, exclusion: "", findings: [finding], leads: [] },
+    0,
+  );
+  let work = advance(state, task, true, result);
+  const ids = new Set<string>();
+  for (let round = 0; round < 4; round++) {
+    const next: Work[] = [];
+    for (const [index, t] of work.entries()) {
+      const report = structuredClone(result);
+      report.report.leads = [
+        { agent: "media", query: "same lead" },
+        { agent: "product", query: "new " + t.id },
+      ];
+      next.push(...advance(state, t, index === work.length - 1, report));
+    }
+    work = next;
+    if (round < 3) {
+      expect(work).toHaveLength(2);
+      for (const t of work) ids.add(t.id);
+    }
+  }
+  expect(ids.size).toBe(6);
+  expect(new Set(state.followUps).size).toBe(6);
+  expect(work.map((t) => t.agent)).toEqual(["editor"]);
+  expect(state.remainingCredits).toBe(1);
+});
+
+import * as web from "../olostep";
+import * as model from "./model";
+
+test("read distinct pages in batches, preserving source and evidence IDs across partial failures", async () => {
+  const product: Work = { ...task, id: "product", agent: "product" };
+  let n = 0;
+  const search = vi.spyOn(web, "search").mockImplementation(() => {
+    const group = n++;
+    if (group >= 4) return Promise.reject(new Error("unavailable"));
+    return Promise.resolve(
+      Array.from({ length: 10 }, (_, i) => ({
+        ...pages[0]!,
+        url:
+          i === 0
+            ? "https://example.com/common#" + group
+            : "https://example.com/" + group + "/" + i,
+      })),
+    );
+  });
+  const extract = vi.spyOn(model, "generate").mockResolvedValue({
+    value: {
+      company: job.company,
+      founders: [],
+      exclusion: "",
+      findings: [finding],
+      leads: [],
+    },
+    tokens: 10,
+  });
+  try {
+    const { report } = await research(job, product, AbortSignal.timeout(1000));
+    expect(search).toHaveBeenCalledTimes(8);
+    expect(extract).toHaveBeenCalledTimes(4);
+    expect(report.sources).toHaveLength(37);
+    expect(report.tokens).toBe(40);
+    expect(report.evidence.map((e) => e.id)).toEqual([
+      "product-0",
+      "product-8",
+      "product-16",
+      "product-24",
+    ]);
+    expect(report.evidence.map((e) => e.sourceUrl)).toEqual(
+      [0, 10, 20, 30].map((i) => report.sources[i]!.url),
+    );
+  } finally {
+    vi.restoreAllMocks();
+  }
 });

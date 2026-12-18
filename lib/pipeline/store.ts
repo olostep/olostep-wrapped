@@ -39,6 +39,9 @@ export type Report = {
 };
 export type State = Job & {
   company: string;
+  founders?: string[];
+  followUps?: string[];
+  rounds?: number;
   screening?: {
     score: number | null;
     signals: string[];
@@ -94,7 +97,7 @@ export async function startJob(raw: unknown, reuseActive = false) {
     domain,
     year,
     stage: "resolve",
-    remainingCredits: 12,
+    remainingCredits: 13,
     result: null,
     company: domain,
     reports: {},
@@ -149,7 +152,7 @@ export async function claim(limit: number, jobId?: string) {
     where ${jobId ? sql`t.job_id=${jobId}` : sql`true`} and t.status in ('queued','running') and t.available<=now() and not j.finished
     order by t.available limit ${limit} for update of t skip locked
   ) update wrapped_tasks t set status='running',lease=gen_random_uuid(),
-      available=now()+interval '140 seconds',attempts=t.attempts+1
+      available=now()+interval '270 seconds',attempts=t.attempts+1
     from ready r,wrapped_jobs j where t.job_id=r.job_id and t.id=r.id and j.id=t.job_id
     returning j.state as job,t.task,t.lease,t.attempts`;
 }
@@ -166,6 +169,13 @@ export async function finish(
       { state: State }[]
     >`select state from wrapped_jobs where id=${work.job.id} and not finished for update`;
     if (!row) return;
+    // A provider outage can exhaust every call in a batch. Requeue once
+    // without advancing the stage or consuming another research slot.
+    if (failed && work.attempts === 1 && work.task.agent !== "editor") {
+      await tx`update wrapped_tasks set status='queued',lease=null,available=now()+interval '10 seconds'
+        where job_id=${work.job.id} and id=${work.task.id} and lease=${work.lease}`;
+      return;
+    }
     const updated =
       await tx`update wrapped_tasks set status=${failed ? "failed" : "done"},lease=null
       where job_id=${work.job.id} and id=${work.task.id} and lease=${work.lease} returning id`;

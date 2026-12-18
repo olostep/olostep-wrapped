@@ -162,7 +162,7 @@ export function search(query: string, signal: AbortSignal) {
       "searches",
       {
         query,
-        limit: 5,
+        limit: 10,
         scrape_options: { formats: ["markdown"], timeout: 15 },
       },
       signal,

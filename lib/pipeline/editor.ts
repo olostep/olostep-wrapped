@@ -56,7 +56,7 @@ export async function edit(job: State, signal: AbortSignal) {
       seen.add(key);
       return true;
     })
-    .slice(0, 32)
+    .slice(0, 64)
     .map(({ id, claim, eventDate, quote, sourceUrl }) => ({
       id,
       claim,

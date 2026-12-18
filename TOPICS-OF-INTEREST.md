@@ -13,7 +13,7 @@ What we want to know about a company's year, and where we look for it. Research 
 
 ## Where we look
 
-Posts on X and LinkedIn can document any topic above. Account activity and engagement do not qualify as milestones.
+Search founders by name when the company site identifies them. Follow links from the site to individual releases, customer stories and event recaps. Posts on X and LinkedIn can document any topic above. Account activity and engagement do not qualify as milestones.
 
 The sources in [PIPELINE.md](PIPELINE.md#research-agents) (website, changelogs, LinkedIn, X, search, news), plus:
 
