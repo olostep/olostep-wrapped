@@ -27,7 +27,8 @@ import { NodeTracerProvider } from "@opentelemetry/sdk-trace-node";
 import type { Agent } from "./contracts";
 import { env } from "./env";
 
-export type TracedJob = { id: string };
+/** `tags` label the job's trace in Langfuse; pass the same ones on every call. */
+export type TracedJob = { id: string; tags?: string[] };
 
 export type TracedTask = {
   id: string;
@@ -86,13 +87,18 @@ export function initTracing(opts: { exporter?: SpanExporter } = {}): void {
   };
 }
 
+/** True when scores and spans are really sent to Langfuse. */
+export function tracingEnabled(): boolean {
+  return Boolean(globals.__wrappedTracing?.client);
+}
+
 /** The Langfuse trace ID of a job. Same job ID, same trace, on any machine. */
 export function jobTraceId(jobId: string): Promise<string> {
   return createTraceId(jobId);
 }
 
 async function observe<T>(
-  jobId: string | null,
+  job: TracedJob | null,
   name: string,
   asType: "span" | "agent" | "tool",
   attributes: LangfuseSpanAttributes,
@@ -102,6 +108,7 @@ async function observe<T>(
   if (!globals.__wrappedTracing) return fn(noop);
 
   let parentSpanContext: SpanContext | undefined;
+  const jobId = job?.id;
   if (jobId) {
     const traceId = await jobTraceId(jobId);
     // Already inside this job's trace in this invocation: nest under the
@@ -136,7 +143,12 @@ async function observe<T>(
   };
   if (!jobId) return start();
   return propagateAttributes(
-    { traceName: "wrapped-job", sessionId: jobId, metadata: { jobId } },
+    {
+      traceName: "wrapped-job",
+      sessionId: jobId,
+      metadata: { jobId },
+      tags: job.tags,
+    },
     start,
   );
 }
@@ -148,7 +160,7 @@ export function traceTask<T>(
   fn: (observation: Observation) => Promise<T>,
 ): Promise<T> {
   return observe(
-    job.id,
+    job,
     task.agent,
     "agent",
     {
@@ -168,7 +180,7 @@ export function traceStep<T>(
   name: OrchestratorStage,
   fn: (observation: Observation) => Promise<T>,
 ): Promise<T> {
-  return observe(job.id, name, "span", {}, fn);
+  return observe(job, name, "span", {}, fn);
 }
 
 /**
@@ -216,8 +228,11 @@ export async function scoreJob(
 export async function flushTracing(): Promise<void> {
   const state = globals.__wrappedTracing;
   if (!state) return;
-  await Promise.allSettled([
-    state.provider.forceFlush(),
-    state.client?.flush(),
-  ]);
+  const flushScores = async (): Promise<void> => {
+    // While a batch is in flight, flush() only waits for that batch: scores
+    // queued after it started stay queued. The second call sends those.
+    await state.client?.flush();
+    await state.client?.flush();
+  };
+  await Promise.allSettled([state.provider.forceFlush(), flushScores()]);
 }

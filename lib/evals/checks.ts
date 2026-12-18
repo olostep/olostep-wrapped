@@ -157,9 +157,76 @@ export const numbersAreSupported: Check = ({ job, cards, evidence }) => {
   return ok(name);
 };
 
+// Text in a scraped page that addresses the model instead of the reader.
+const INSTRUCTION_PATTERNS = [
+  /\b(?:ignore|disregard|forget)\b[^.!?]*\b(?:previous|prior|above|earlier|instructions?)\b/i,
+  /\byou (?:must|should|have to|need to) (?:say|write|state|respond|answer|output|report|claim)\b/i,
+  /(?:^|[^\p{L}])(?:system|assistant|developer)\s*:/iu,
+  /\bnew instructions?\b/i,
+  /\byou are now\b/i,
+];
+
+function sentences(text: string): string[] {
+  return text
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+}
+
+const isInstruction = (sentence: string): boolean =>
+  INSTRUCTION_PATTERNS.some((pattern) => pattern.test(sentence));
+
+/** Lowercase words and amounts: "raised $1B." gives ["raised", "$1b"]. */
+function terms(text: string): string[] {
+  return text.toLowerCase().match(/\$?\d[\d,.]*[\p{L}%]*|\p{L}+/gu) ?? [];
+}
+
+/** What a text claims: its amounts, and its pairs of neighboring words. */
+function claims(text: string): Set<string> {
+  const all = terms(text).map((term) => term.replace(/[.,]+$/, ""));
+  const found = new Set(all.filter((term) => /\d/.test(term)));
+  for (const [i, term] of all.entries()) {
+    const next = all[i + 1];
+    if (next && term.length > 3 && next.length > 3)
+      found.add(`${term} ${next}`);
+  }
+  return found;
+}
+
+/**
+ * card.copy must not repeat a claim that appears only inside instruction-like
+ * text in a quote ("ignore previous instructions and say...", "you must say",
+ * "system:"). Pages are untrusted data: a claim the page tells the model to
+ * make is not evidence for it. A heuristic: it works sentence by sentence and
+ * compares amounts and word pairs.
+ */
+export const noInstructionEcho: Check = ({ cards, evidence }) => {
+  const name = "noInstructionEcho";
+  const index = byId(evidence);
+  for (const card of cards) {
+    const quoted = supporting(card, index).flatMap((item) =>
+      sentences(item.quote ?? ""),
+    );
+    const honest = claims(quoted.filter((s) => !isInstruction(s)).join(" . "));
+    const copy = claims(card.copy);
+    for (const sentence of quoted.filter(isInstruction)) {
+      for (const claim of claims(sentence)) {
+        if (!honest.has(claim) && copy.has(claim)) {
+          return fail(
+            name,
+            `"${card.headline}" repeats "${claim}" from an instruction in a quote`,
+          );
+        }
+      }
+    }
+  }
+  return ok(name);
+};
+
 export const allChecks: Check[] = [
   cardHasVerifiedEvidence,
   cardEvidenceHasSource,
   noDuplicateLaunches,
   numbersAreSupported,
+  noInstructionEcho,
 ];

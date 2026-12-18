@@ -66,6 +66,18 @@ test("separate calls for the same job share one trace", async () => {
   }
 });
 
+test("job tags are sent with the span", async () => {
+  await traceStep({ id: "job_tagged", tags: ["eval-demo"] }, "verify", () =>
+    Promise.resolve(),
+  );
+  await flushTracing();
+  const traceId = await jobTraceId("job_tagged");
+  const span = exporter
+    .getFinishedSpans()
+    .find((s) => s.spanContext().traceId === traceId);
+  expect(span?.attributes["langfuse.trace.tags"]).toEqual(["eval-demo"]);
+});
+
 test("a failing step still rethrows", async () => {
   await expect(
     traceStep(job, "verify", () => Promise.reject(new Error("boom"))),
