@@ -205,9 +205,9 @@ export default function Home() {
           <div className="hero page-width">
             <section className="min-w-0">
               <h1 className="hero-title font-display">
-                Your startup’s
+                {"{Your company}"}
                 <br />
-                year, <span className="text-brand">wrapped.</span>
+                <span className="text-brand">wrapped,</span> 2026
               </h1>
               <p className="mt-6 max-w-[26em] text-lg leading-[1.5] text-secondary sm:text-xl">
                 Enter your domain to turn a year of launches, new hires, and
